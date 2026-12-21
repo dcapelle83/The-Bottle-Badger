@@ -1,0 +1,1 @@
+Prototype crops from approved artwork. Approximate sprite boundaries and background removal; inspect before production. Map contains a baked-in hole. Depth overlays 1–6 are visual stages. No bottle collectibles or dog included.
