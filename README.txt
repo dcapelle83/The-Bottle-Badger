@@ -1,1 +1,1 @@
-Upload PNG files to repository root. Existing game bottles, player, tools and loot logic should be reused. Milk case full is scenery only; use empty case plus individual game milk sprites for collectible slots. No Maydwell or new bottle definitions. Artwork not integrated.
+22 transparent PNGs, 320 x 256, bottom aligned. East-facing artwork; mirror for west. Brush frame 6 is debris only. Saw frames include log and sawhorse. Generated artwork, not yet tested in game.
