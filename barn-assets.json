@@ -1,0 +1,138 @@
+{
+  "barn-wall-gable.png": {
+    "width": 513,
+    "height": 384
+  },
+  "barn-wall-window.png": {
+    "width": 309,
+    "height": 345
+  },
+  "barn-wall-panel.png": {
+    "width": 149,
+    "height": 334
+  },
+  "barn-beam-left.png": {
+    "width": 169,
+    "height": 201
+  },
+  "barn-beam-right.png": {
+    "width": 146,
+    "height": 202
+  },
+  "barn-floor.png": {
+    "width": 427,
+    "height": 144
+  },
+  "barn-hay-large.png": {
+    "width": 316,
+    "height": 158
+  },
+  "barn-hay-small.png": {
+    "width": 179,
+    "height": 71
+  },
+  "barn-hay-raked.png": {
+    "width": 164,
+    "height": 57
+  },
+  "barn-hay-loose.png": {
+    "width": 171,
+    "height": 124
+  },
+  "barn-ladder.png": {
+    "width": 114,
+    "height": 196
+  },
+  "barn-wagon-wheel.png": {
+    "width": 145,
+    "height": 144
+  },
+  "barn-milk-case-empty.png": {
+    "width": 255,
+    "height": 137
+  },
+  "barn-milk-case-full.png": {
+    "width": 254,
+    "height": 170
+  },
+  "barn-shelf.png": {
+    "width": 261,
+    "height": 184
+  },
+  "barn-barrel.png": {
+    "width": 89,
+    "height": 157
+  },
+  "barn-metal-bin.png": {
+    "width": 139,
+    "height": 100
+  },
+  "barn-barrel-alt.png": {
+    "width": 102,
+    "height": 166
+  },
+  "barn-milk-can.png": {
+    "width": 107,
+    "height": 169
+  },
+  "barn-crate-open.png": {
+    "width": 158,
+    "height": 159
+  },
+  "barn-crate-wood.png": {
+    "width": 149,
+    "height": 110
+  },
+  "barn-crate-metal.png": {
+    "width": 148,
+    "height": 102
+  },
+  "barn-sack.png": {
+    "width": 132,
+    "height": 141
+  },
+  "barn-lantern.png": {
+    "width": 86,
+    "height": 186
+  },
+  "barn-shovel.png": {
+    "width": 132,
+    "height": 144
+  },
+  "barn-rake.png": {
+    "width": 128,
+    "height": 152
+  },
+  "barn-horseshoe.png": {
+    "width": 95,
+    "height": 101
+  },
+  "barn-gear.png": {
+    "width": 104,
+    "height": 98
+  },
+  "barn-chain.png": {
+    "width": 115,
+    "height": 115
+  },
+  "barn-scrap-pile.png": {
+    "width": 183,
+    "height": 94
+  },
+  "barn-planks.png": {
+    "width": 183,
+    "height": 90
+  },
+  "barn-tire.png": {
+    "width": 141,
+    "height": 93
+  },
+  "barn-scrap-mixed.png": {
+    "width": 203,
+    "height": 97
+  },
+  "barn-scrap-sheet.png": {
+    "width": 160,
+    "height": 100
+  }
+}
