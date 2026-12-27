@@ -1,1 +1,6 @@
-22 transparent PNGs, 320 x 256, bottom aligned. East-facing artwork; mirror for west. Brush frame 6 is debris only. Saw frames include log and sawhorse. Generated artwork, not yet tested in game.
+Bottle Badger rake sprites — transparent PNGs.
+New fan: General Store or source for action animation.
+Used fan: Thrift Store.
+Broken fan: durability failure.
+Flat metal rake: General Store upgrade.
+Action GIF not included; animate from the new fan sprite if desired.
