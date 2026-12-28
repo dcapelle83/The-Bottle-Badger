@@ -1,6 +1,2 @@
-Bottle Badger rake sprites — transparent PNGs.
-New fan: General Store or source for action animation.
-Used fan: Thrift Store.
-Broken fan: durability failure.
-Flat metal rake: General Store upgrade.
-Action GIF not included; animate from the new fan sprite if desired.
+Bottle Badger home expansion
+Blank room is the intended background. Furnished room and asset sheet are references only. Individual sprites are cropped from the white sheet; inspect edges before integration. Counter curio is a draft crop with room background, not a transparent sprite. Large shelf has five display levels; grid must be recalibrated. Matching unlit shelf and night window still needed. No code or save changes.
