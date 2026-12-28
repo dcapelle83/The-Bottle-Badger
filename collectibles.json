@@ -363,31 +363,7 @@
       "dryEligible": true,
       "climbEligible": false
     },
-    {
-      "id": "edgar-starks-lion-druggist",
-      "name": "Edgar Starks & Co. Lion Druggist Bottle",
-      "category": "Bottle",
-      "manufacturer": "Edgar Starks & Co.",
-      "color": "Clear",
-      "height": 7.5,
-      "width": 2.91,
-      "dimensionsEstimated": true,
-      "dateRange": "c. 1890\u20131910",
-      "origin": "Amherst, WI",
-      "rarity": 5,
-      "mintValue": 30.0,
-      "image": "edgar-starks-lion-druggist.png",
-      "discoveryLocations": [
-        "Dump",
-        "Privy",
-        "Antique Shop"
-      ],
-      "hasOriginalLabel": false,
-      "digEligible": true,
-      "diveEligible": true,
-      "dryEligible": true,
-      "climbEligible": false
-    },
+    
     {
       "id": "binzel-amber-beer",
       "name": "Binzel Amber Beer Bottle",
