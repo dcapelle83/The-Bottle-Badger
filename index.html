@@ -559,7 +559,122 @@ document.addEventListener('click',e=>{let b=e.target.closest?.('button,[role="bu
 })();
 
 /* Developer scene layout editor. Exported overrides can be merged into this constant. */
-const bbSceneDefaults={};
+const bbSceneDefaults={
+  "general-store": {
+    "store-gloves.png#1": {
+      "x": 4.128824244766506,
+      "y": 57.83816462801932,
+      "w": 6,
+      "h": 6.278305,
+      "z": 0,
+      "flip": false
+    },
+    "store-flashlight.png#1": {
+      "x": 28.5705856489533,
+      "y": 59.37600647826087,
+      "w": 5,
+      "h": 4.993209,
+      "z": 0,
+      "flip": false
+    },
+    "store-batteries.png#1": {
+      "x": 38,
+      "y": 60,
+      "w": 3.8,
+      "h": 3.7930254131550067,
+      "z": 0,
+      "flip": false
+    },
+    "shovel-forged.png#1": {
+      "x": 12,
+      "y": 25,
+      "w": 4,
+      "h": 21.937274,
+      "z": 0,
+      "flip": false
+    },
+    "store-trowels.png#1": {
+      "x": 2.605474988727857,
+      "y": 44.15459020289855,
+      "w": 5,
+      "h": 6.538723,
+      "z": 0,
+      "flip": false
+    },
+    "food-cola.png#1": {
+      "x": 40.59098215942029,
+      "y": 47.61111119806764,
+      "w": 2.8,
+      "h": 7.133152,
+      "z": 0,
+      "flip": false
+    },
+    "food-thermos-closed.png#1": {
+      "x": 76.5813201320451,
+      "y": 46.4758457004831,
+      "w": 2.8,
+      "h": 7.404891,
+      "z": 0,
+      "flip": false
+    },
+    "food-jerky.png#1": {
+      "x": 58.32045240257649,
+      "y": 66.77777631884058,
+      "w": 2.8,
+      "h": 4.998869,
+      "z": 0,
+      "flip": false
+    },
+    "food-chips.png#1": {
+      "x": 92.45893694041868,
+      "y": 52.67391248309178,
+      "w": 2.8,
+      "h": 3.974186,
+      "z": 0,
+      "flip": false
+    },
+    "food-coffee-takeaway.png#1": {
+      "x": 79.55233402254429,
+      "y": 47.6642505120773,
+      "w": 2.8,
+      "h": 5.491395,
+      "z": 0,
+      "flip": false
+    },
+    "food-packed-lunch.png#1": {
+      "x": 91.28663394847021,
+      "y": 40.73671502898551,
+      "w": 3,
+      "h": 7,
+      "z": 0,
+      "flip": false
+    },
+    "food-candy.png#1": {
+      "x": 89.02898550724638,
+      "y": 53.62077294685991,
+      "w": 2.5,
+      "h": 2.0323822463768115,
+      "z": 0,
+      "flip": false
+    },
+    "store-bag.png#1": {
+      "x": 14.9999998647343,
+      "y": 25.62801914492754,
+      "w": 5.5,
+      "h": 11.916893,
+      "z": 0,
+      "flip": false
+    },
+    "store-rope.png#1": {
+      "x": 12.462157959742349,
+      "y": 66.03381632850241,
+      "w": 5.5,
+      "h": 5.497056,
+      "z": 0,
+      "flip": false
+    }
+  }
+};
 (function(){
 const storageKey='bb-dev-scene-layout-v1';let edits={};if(developerMode)try{edits=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch(e){}
 let stage=null,selected=null,editing=false,drag=null,undo=[],panel=null,launch=null;const originals=new WeakMap(),applied=new WeakMap();let shield=null,zoom=1,panX=0,panY=0,oldStyle=null,panMode=false;function view(){stage.style.setProperty('transform','translate('+panX+'px,'+panY+'px) '+(oldStyle?.transform&&oldStyle.transform!=='none'?oldStyle.transform+' ':'')+'scale('+zoom+')','important');stage.style.transformOrigin=oldStyle?.transformOrigin||'center';}function hit(e){let r=stage.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom}
