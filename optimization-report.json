@@ -1,164 +1,92 @@
 [
   {
-    "path": "odd-jobs-background.jpg",
-    "name": "odd-jobs-background.jpg",
-    "original": 952938,
+    "path": "church-auction-scene.jpg",
+    "name": "church-auction-scene.jpg",
+    "original": 476465,
     "alpha": false,
-    "width": 1672,
-    "height": 941,
-    "compressed": 940813
+    "width": 1600,
+    "height": 900,
+    "compressed": 471722
   },
   {
-    "path": "badger-river-cleaned.png",
-    "name": "badger-river-cleaned.jpg",
-    "original": 938588,
-    "alpha": false,
-    "width": 646,
-    "height": 516,
-    "compressed": 319284
-  },
-  {
-    "path": "badger-creek.png",
-    "name": "badger-creek.jpg",
-    "original": 931685,
-    "alpha": false,
-    "width": 794,
-    "height": 516,
-    "compressed": 302151
-  },
-  {
-    "path": "badger-creek-feathered.png",
-    "name": "badger-creek-feathered.jpg",
-    "original": 930929,
-    "alpha": false,
-    "width": 794,
-    "height": 516,
-    "compressed": 301352
-  },
-  {
-    "path": "artifacts-lighting-rods.jpg",
-    "name": "artifacts-lighting-rods.jpg",
-    "original": 895042,
-    "alpha": false,
-    "width": 997,
-    "height": 1466,
-    "compressed": 863711
-  },
-  {
-    "path": "FD573B53-B581-4A97-ADF2-FCCD6A4E9F25.jpg",
-    "name": "FD573B53-B581-4A97-ADF2-FCCD6A4E9F25.jpg",
-    "original": 777631,
-    "alpha": false,
-    "width": 1672,
-    "height": 941,
-    "compressed": 773830
-  },
-  {
-    "path": "farmstand-background.jpg",
-    "name": "farmstand-background.jpg",
-    "original": 772558,
-    "alpha": false,
-    "width": 1774,
-    "height": 887,
-    "compressed": 769880
-  },
-  {
-    "path": "thrift-shop-background.jpg",
-    "name": "thrift-shop-background.jpg",
-    "original": 769388,
-    "alpha": false,
-    "width": 1672,
-    "height": 941,
-    "compressed": 765956
-  },
-  {
-    "path": "general-store-background.jpg",
-    "name": "general-store-background.jpg",
-    "original": 767819,
-    "alpha": false,
-    "width": 1311,
-    "height": 1024,
-    "compressed": 758085
-  },
-  {
-    "path": "quarry-dig-map.png",
-    "name": "quarry-dig-map.jpg",
-    "original": 742798,
-    "alpha": false,
-    "width": 548,
-    "height": 492,
-    "compressed": 204211
-  },
-  {
-    "path": "home-expansion-blank.jpg",
-    "name": "home-expansion-blank.jpg",
-    "original": 728916,
-    "alpha": false,
-    "width": 1774,
-    "height": 887,
-    "compressed": 718734
-  },
-  {
-    "path": "tall_forked_rod.png",
-    "name": "tall_forked_rod.png",
-    "original": 643617,
-    "alpha": true,
-    "width": 512,
-    "height": 1536,
-    "compressed": 238642
-  },
-  {
-    "path": "antique-shop-background.jpg",
-    "name": "antique-shop-background.jpg",
-    "original": 640435,
-    "alpha": false,
-    "width": 1672,
-    "height": 941,
-    "compressed": 635982
-  },
-  {
-    "path": "brewery-barrel-room.jpg",
-    "name": "brewery-barrel-room.jpg",
-    "original": 620319,
-    "alpha": false,
-    "width": 1536,
-    "height": 1024,
-    "compressed": 617676
-  },
-  {
-    "path": "home-room.png",
-    "name": "home-room.jpg",
-    "original": 612200,
-    "alpha": false,
-    "width": 1536,
-    "height": 510,
-    "compressed": 357795
-  },
-  {
-    "path": "short_starburst_rod.png",
-    "name": "short_starburst_rod.png",
-    "original": 583095,
-    "alpha": true,
-    "width": 512,
-    "height": 1536,
-    "compressed": 205974
-  },
-  {
-    "path": "river-dump-painted-v4.jpg",
-    "name": "river-dump-painted-v4.jpg",
-    "original": 577945,
+    "path": "river-trail-painted.jpg",
+    "name": "river-trail-painted.jpg",
+    "original": 459761,
     "alpha": false,
     "width": 720,
     "height": 1280,
-    "compressed": 553688
+    "compressed": 422073
   },
   {
-    "path": "furn-persian-rug.png",
-    "name": "furn-persian-rug.png",
-    "original": 565669,
+    "path": "dive-background.png",
+    "name": "dive-background.jpg",
+    "original": 454343,
+    "alpha": false,
+    "width": 1025,
+    "height": 573,
+    "compressed": 258421
+  },
+  {
+    "path": "church-background.png",
+    "name": "church-background.jpg",
+    "original": 440315,
+    "alpha": false,
+    "width": 1648,
+    "height": 418,
+    "compressed": 238330
+  },
+  {
+    "path": "rail-picking-painted.jpg",
+    "name": "rail-picking-painted.jpg",
+    "original": 437275,
+    "alpha": false,
+    "width": 1280,
+    "height": 720,
+    "compressed": 422738
+  },
+  {
+    "path": "watering-background.png",
+    "name": "watering-background.jpg",
+    "original": 408877,
+    "alpha": false,
+    "width": 1027,
+    "height": 544,
+    "compressed": 267292
+  },
+  {
+    "path": "excavation-background.png",
+    "name": "excavation-background.jpg",
+    "original": 386554,
+    "alpha": false,
+    "width": 665,
+    "height": 221,
+    "compressed": 97031
+  },
+  {
+    "path": "scene2_day.jpg",
+    "name": "scene2_day.jpg",
+    "original": 384837,
+    "alpha": false,
+    "width": 683,
+    "height": 979,
+    "compressed": 313668
+  },
+  {
+    "path": "deer-buck-grazing.png",
+    "name": "deer-buck-grazing.png",
+    "original": 379698,
     "alpha": true,
-    "width": 937,
-    "height": 238,
-    "compressed": 553294
+    "width": 451,
+    "height": 695,
+    "compressed": 365699
+  },
+  {
+    "path": "deer-buck-alert.png",
+    "name": "deer-buck-alert.png",
+    "original": 348683,
+    "alpha": true,
+    "width": 349,
+    "height": 691,
+    "compressed": 333626
   }
 ]
