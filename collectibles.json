@@ -264,31 +264,6 @@
       "climbEligible": false
     },
     {
-      "id": "hgco-aqua-petticoat-insulator",
-      "name": "H.G.Co. Aqua Petticoat Insulator, Pat. May 2, 1893",
-      "category": "Insulator",
-      "manufacturer": "Hemingray Glass Co.",
-      "color": "Aqua",
-      "height": 3.88,
-      "width": 2.87,
-      "dimensionsEstimated": true,
-      "dateRange": "c. 1893–1910",
-      "origin": "United States",
-      "rarity": 3,
-      "mintValue": 20,
-      "image": "hgco-aqua-petticoat-insulator.png",
-      "discoveryLocations": [
-        "Railroad",
-        "Dump",
-        "Antique Shop"
-      ],
-      "hasOriginalLabel": false,
-      "digEligible": true,
-      "diveEligible": true,
-      "dryEligible": true,
-      "climbEligible": true
-    },
-    {
       "id": "brookfield-green-petticoat-insulator",
       "name": "Brookfield \"B\" Deep Green Petticoat Insulator",
       "category": "Insulator",
