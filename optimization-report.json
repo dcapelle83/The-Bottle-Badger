@@ -1,200 +1,164 @@
 [
   {
-    "path": "Wide-bookcase.PNG",
-    "name": "Wide-bookcase.png",
-    "original": 2689113,
-    "alpha": true,
-    "width": 2172,
-    "height": 724,
-    "compressed": 1973636
-  },
-  {
-    "path": "home-expansion-blank.png",
-    "name": "home-expansion-blank.jpg",
-    "original": 2669936,
-    "alpha": false,
-    "width": 1774,
-    "height": 887,
-    "compressed": 728916
-  },
-  {
-    "path": "brewery-barrel-room.png",
-    "name": "brewery-barrel-room.jpg",
-    "original": 2666514,
-    "alpha": false,
-    "width": 1536,
-    "height": 1024,
-    "compressed": 620319
-  },
-  {
-    "path": "general-store-background.png",
-    "name": "general-store-background.jpg",
-    "original": 2656048,
-    "alpha": false,
-    "width": 1311,
-    "height": 1024,
-    "compressed": 767819
-  },
-  {
-    "path": "store-batteries.png",
-    "name": "store-batteries.png",
-    "original": 2584057,
-    "alpha": true,
-    "width": 1536,
-    "height": 1024,
-    "compressed": 2133270
-  },
-  {
-    "path": "store-rope.png",
-    "name": "store-rope.png",
-    "original": 2518683,
-    "alpha": true,
-    "width": 1536,
-    "height": 1024,
-    "compressed": 2048119
-  },
-  {
-    "path": "ui-book.PNG",
-    "name": "ui-book.png",
-    "original": 2517007,
-    "alpha": true,
-    "width": 1536,
-    "height": 1024,
-    "compressed": 2306916
-  },
-  {
-    "path": "store-flashlight.png",
-    "name": "store-flashlight.png",
-    "original": 2314188,
-    "alpha": true,
-    "width": 1536,
-    "height": 1024,
-    "compressed": 1843669
-  },
-  {
-    "path": "general-store-clerk-full-body.png",
-    "name": "general-store-clerk-full-body.png",
-    "original": 2045548,
-    "alpha": true,
-    "width": 1024,
-    "height": 1536,
-    "compressed": 1391381
-  },
-  {
-    "path": "Tall-bookcase.PNG",
-    "name": "Tall-bookcase.png",
-    "original": 2009977,
-    "alpha": true,
-    "width": 1024,
-    "height": 1536,
-    "compressed": 1606761
-  },
-  {
-    "path": "brewery-east-connected-map.png",
-    "name": "brewery-east-connected-map.jpg",
-    "original": 1682558,
-    "alpha": false,
-    "width": 1536,
-    "height": 1024,
-    "compressed": 383822
-  },
-  {
-    "path": "gas-station-attendant.png",
-    "name": "gas-station-attendant.png",
-    "original": 1179242,
-    "alpha": true,
-    "width": 594,
-    "height": 1505,
-    "compressed": 1078871
-  },
-  {
-    "path": "thrift-shop-background.png",
-    "name": "thrift-shop-background.jpg",
-    "original": 1157396,
-    "alpha": false,
-    "width": 1672,
-    "height": 941,
-    "compressed": 769388
-  },
-  {
-    "path": "odd-jobs-background.png",
+    "path": "odd-jobs-background.jpg",
     "name": "odd-jobs-background.jpg",
-    "original": 1148037,
+    "original": 952938,
     "alpha": false,
     "width": 1672,
     "height": 941,
-    "compressed": 952938
+    "compressed": 940813
   },
   {
-    "path": "field-raking-map.png",
-    "name": "field-raking-map.jpg",
-    "original": 1130269,
+    "path": "badger-river-cleaned.png",
+    "name": "badger-river-cleaned.jpg",
+    "original": 938588,
     "alpha": false,
-    "width": 846,
-    "height": 618,
-    "compressed": 350968
+    "width": 646,
+    "height": 516,
+    "compressed": 319284
   },
   {
-    "path": "badger-creek-cleaned.png",
-    "name": "badger-creek-cleaned.jpg",
-    "original": 1125482,
+    "path": "badger-creek.png",
+    "name": "badger-creek.jpg",
+    "original": 931685,
     "alpha": false,
     "width": 794,
     "height": 516,
-    "compressed": 370159
+    "compressed": 302151
   },
   {
-    "path": "farmstand-background.PNG",
+    "path": "badger-creek-feathered.png",
+    "name": "badger-creek-feathered.jpg",
+    "original": 930929,
+    "alpha": false,
+    "width": 794,
+    "height": 516,
+    "compressed": 301352
+  },
+  {
+    "path": "artifacts-lighting-rods.jpg",
+    "name": "artifacts-lighting-rods.jpg",
+    "original": 895042,
+    "alpha": false,
+    "width": 997,
+    "height": 1466,
+    "compressed": 863711
+  },
+  {
+    "path": "FD573B53-B581-4A97-ADF2-FCCD6A4E9F25.jpg",
+    "name": "FD573B53-B581-4A97-ADF2-FCCD6A4E9F25.jpg",
+    "original": 777631,
+    "alpha": false,
+    "width": 1672,
+    "height": 941,
+    "compressed": 773830
+  },
+  {
+    "path": "farmstand-background.jpg",
     "name": "farmstand-background.jpg",
-    "original": 1097764,
+    "original": 772558,
     "alpha": false,
     "width": 1774,
     "height": 887,
-    "compressed": 772558
+    "compressed": 769880
   },
   {
-    "path": "antique-shop-background.png",
+    "path": "thrift-shop-background.jpg",
+    "name": "thrift-shop-background.jpg",
+    "original": 769388,
+    "alpha": false,
+    "width": 1672,
+    "height": 941,
+    "compressed": 765956
+  },
+  {
+    "path": "general-store-background.jpg",
+    "name": "general-store-background.jpg",
+    "original": 767819,
+    "alpha": false,
+    "width": 1311,
+    "height": 1024,
+    "compressed": 758085
+  },
+  {
+    "path": "quarry-dig-map.png",
+    "name": "quarry-dig-map.jpg",
+    "original": 742798,
+    "alpha": false,
+    "width": 548,
+    "height": 492,
+    "compressed": 204211
+  },
+  {
+    "path": "home-expansion-blank.jpg",
+    "name": "home-expansion-blank.jpg",
+    "original": 728916,
+    "alpha": false,
+    "width": 1774,
+    "height": 887,
+    "compressed": 718734
+  },
+  {
+    "path": "tall_forked_rod.png",
+    "name": "tall_forked_rod.png",
+    "original": 643617,
+    "alpha": true,
+    "width": 512,
+    "height": 1536,
+    "compressed": 238642
+  },
+  {
+    "path": "antique-shop-background.jpg",
     "name": "antique-shop-background.jpg",
-    "original": 1052554,
+    "original": 640435,
     "alpha": false,
     "width": 1672,
     "height": 941,
-    "compressed": 640435
+    "compressed": 635982
   },
   {
-    "path": "FD573B53-B581-4A97-ADF2-FCCD6A4E9F25.png",
-    "name": "FD573B53-B581-4A97-ADF2-FCCD6A4E9F25.jpg",
-    "original": 1041310,
+    "path": "brewery-barrel-room.jpg",
+    "name": "brewery-barrel-room.jpg",
+    "original": 620319,
     "alpha": false,
-    "width": 1672,
-    "height": 941,
-    "compressed": 777631
+    "width": 1536,
+    "height": 1024,
+    "compressed": 617676
   },
   {
-    "path": "county-road-horizontal-refined.png",
-    "name": "county-road-horizontal-refined.jpg",
-    "original": 1026194,
+    "path": "home-room.png",
+    "name": "home-room.jpg",
+    "original": 612200,
     "alpha": false,
-    "width": 712,
-    "height": 516,
-    "compressed": 347647
+    "width": 1536,
+    "height": 510,
+    "compressed": 357795
   },
   {
-    "path": "shovel-reinforced.png",
-    "name": "shovel-reinforced.png",
-    "original": 1015382,
+    "path": "short_starburst_rod.png",
+    "name": "short_starburst_rod.png",
+    "original": 583095,
     "alpha": true,
-    "width": 431,
-    "height": 1506,
-    "compressed": 758262
+    "width": 512,
+    "height": 1536,
+    "compressed": 205974
   },
   {
-    "path": "shovel-forged.png",
-    "name": "shovel-forged.png",
-    "original": 1000518,
+    "path": "river-dump-painted-v4.jpg",
+    "name": "river-dump-painted-v4.jpg",
+    "original": 577945,
+    "alpha": false,
+    "width": 720,
+    "height": 1280,
+    "compressed": 553688
+  },
+  {
+    "path": "furn-persian-rug.png",
+    "name": "furn-persian-rug.png",
+    "original": 565669,
     "alpha": true,
-    "width": 414,
-    "height": 1515,
-    "compressed": 760072
+    "width": 937,
+    "height": 238,
+    "compressed": 553294
   }
 ]
