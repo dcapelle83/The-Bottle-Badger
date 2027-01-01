@@ -86,7 +86,7 @@ window.BBAnimPlacer = (function () {
 
   function openSceneSafe(fn) {
     closeOverlaysToOverworld();
-    try { fn(); } catch (e) { alert('Could not open scene: ' + e.message); }
+    try { fn(); } catch (e) { bbDialog.alert('Could not open scene: ' + e.message); }
     setTimeout(syncActiveScene, 180);
   }
 
@@ -511,11 +511,11 @@ window.BBAnimPlacer = (function () {
     const status = document.createElement('span');
     status.className = 'bb-ap-pos';
     status.dataset.apSeqStatus = '1';
-    const offBtn = makeBtn('Remove sequence', () => {
-      if (!confirm('Remove the sequence from this placement? It goes back to its normal animation.')) return;
+    const offBtn = makeBtn('Remove sequence', () => {return bbDialog.run(async()=>{
+      if (!await bbDialog.confirm('Remove the sequence from this placement? It goes back to its normal animation.',{"okText":"Remove","cancelText":"Cancel","danger":true})) return;
       BBSceneAnims.update(sid, sel.id, { sequence: null, x: Math.max(0, Math.min(1, sel.x)), y: Math.max(0, Math.min(1, sel.y)) });
       renderDrawer();
-    });
+    });});
     top.append(playBtn, status, offBtn);
     const bringPin = makeBtn('Bring pin here', () => bringSelectedHere(true));
     const gotoPin = makeBtn('Go to pin', () => goToSelected(true));
@@ -678,7 +678,7 @@ window.BBAnimPlacer = (function () {
       down.disabled = k >= seq.steps.length - 1;
       const del = makeBtn('Remove step', () => {
         const steps = seq.steps.filter((_, j) => j !== k);
-        if (!steps.length) { alert('A sequence needs at least one step. Use "Remove sequence" instead.'); return; }
+        if (!steps.length) { bbDialog.alert('A sequence needs at least one step. Use "Remove sequence" instead.'); return; }
         setSeq(sid, sel, { steps });
         seqStepIdx = Math.max(0, k - 1); BBSceneAnims.setSelectedStep(seqStepIdx);
         renderDrawer();
@@ -1102,7 +1102,7 @@ window.BBAnimPlacer = (function () {
       const actRow = document.createElement('div');
       actRow.className = 'bb-ap-actions';
       const regBtn = makeBtn('Register & Place on Scene', () => {
-        if (!sheetState.urls.length) { alert('Pick a sprite sheet or frame files first.'); return; }
+        if (!sheetState.urls.length) { bbDialog.alert('Pick a sprite sheet or frame files first.'); return; }
         const cleanName = (sheetState.name || 'custom-anim').trim().toLowerCase().replace(/[^a-z0-9-_]+/g, '-') || 'custom-anim';
         registerTempPreview(cleanName);
         BBSceneAnims.add(sid, { anim: cleanName, x: 0.5, y: 0.5, scale: 1 });
@@ -1160,7 +1160,7 @@ window.BBAnimPlacer = (function () {
         resetConfirm.scrollIntoView?.({ block: 'nearest' });
       }
 
-      // Inline confirmation also works in mobile in-app browsers that block confirm().
+      // Inline confirmation also works in mobile in-app browsers that block native dialogs.
       const resetSceneBtn = makeBtn('Reset Scene', () => {
         askReset('Reset animations in "' + sid + '" back to shipped defaults?', () => BBSceneAnims.resetScene(sid));
       });
@@ -1184,11 +1184,11 @@ window.BBAnimPlacer = (function () {
       const impBtn = makeBtn('Import from Box Above', () => {
         try {
           const res = BBSceneAnims.importData(ta.value);
-          alert('Imported ' + res.instances + ' animations across ' + res.scenes + ' scene(s).');
+          bbDialog.alert('Imported ' + res.instances + ' animations across ' + res.scenes + ' scene(s).');
           activeTab = 'edit';
           renderDrawer();
         } catch (e) {
-          alert('Import error: ' + e.message);
+          bbDialog.alert('Import error: ' + e.message);
         }
       });
       impRow.append(impBtn);
@@ -1198,9 +1198,9 @@ window.BBAnimPlacer = (function () {
 
   function copyText(txt, okMsg) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(() => alert(okMsg)).catch(() => prompt('Copy this:', txt));
+      navigator.clipboard.writeText(txt).then(() => void bbDialog.alert(okMsg)).catch(() => bbDialog.prompt('Copy this:', txt));
     } else {
-      prompt('Copy this:', txt);
+      bbDialog.prompt('Copy this:', txt);
     }
   }
 
@@ -1225,7 +1225,7 @@ window.BBAnimPlacer = (function () {
   function open() {
     if (openState) return;
     if (typeof BBSceneAnims === 'undefined') {
-      alert('BBSceneAnims runtime not loaded.');
+      bbDialog.alert('BBSceneAnims runtime not loaded.');
       return;
     }
     openState = true;

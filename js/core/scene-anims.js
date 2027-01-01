@@ -710,7 +710,9 @@ window.BBSceneAnims = (function () {
       const scale = Math.max(r.width / cw, r.height / ch);
       const rw = cw * scale;
       const rh = ch * scale;
-      return { left: r.left + (r.width - rw) / 2, top: r.top + (r.height - rh) / 2, width: rw, height: rh };
+      const parts = (style.objectPosition || '50% 50%').split(' ');
+      const pct = v => v && v.endsWith('%') ? parseFloat(v) / 100 : .5;
+      return { left: r.left + (r.width - rw) * pct(parts[0]), top: r.top + (r.height - rh) * pct(parts[1]), width: rw, height: rh };
     }
     return { left: r.left, top: r.top, width: r.width, height: r.height };
   }
@@ -1022,6 +1024,7 @@ window.BBSceneAnims = (function () {
     const w = meta.w || 480;
     const h = meta.h || 480;
     const now = performance.now();
+    if ((layer === 'front' || layer === 'all') && typeof bbUpdateSceneZoom === 'function') bbUpdateSceneZoom(_cv, sceneId);
 
     // Snapshot scene transform & metadata for pointer mapping
     let matrix = null;
@@ -1276,6 +1279,7 @@ window.BBSceneAnims = (function () {
     clientToNorm,
     normToClient,
     viewOverride,
+    canvasRect: getCanvasContentRect,
     getViewCenter,
     clientDeltaToScene,
     panViewBy,

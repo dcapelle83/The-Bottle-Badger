@@ -82,7 +82,7 @@ function bbSceneClimbOffset(id){
  const o=bbCal.scenes?.[id]?.climbOffset||{};
  return {x:Number.isFinite(Number(o.x))?Number(o.x):0,y:Number.isFinite(Number(o.y))?Number(o.y):0};
 }
-function bbCalDraw(ctx,im,n,x,y,w,h,d='side',slot=0,flip=false,centerClimb=false){let pose=bbCalPose(n),c=bbCal[pose]||{},a=c.frames?.[d]?.[slot]||{},k=(Number(c.scale)||1)*(Number(a.scale)||1),ox=(Number(c.x)||0)+(Number(a.x)||0),oy=(Number(c.y)||0)+(Number(a.y)||0);ctx.save();ctx.translate(x+w/2+ox,y+h+oy);if(flip)ctx.scale(-1,1);k*=bbCanvasPlayerScale(ctx);const shift=centerClimb?(.5-bbArtCenter(im))*w*k:0;ctx.drawImage(im,-w*k/2+shift,-h*k,w*k,h*k);ctx.restore()}
+function bbCalDraw(ctx,im,n,x,y,w,h,d='side',slot=0,flip=false,centerClimb=false){let pose=bbCalPose(n),c=bbCal[pose]||{},a=c.frames?.[d]?.[slot]||{},k=(Number(c.scale)||1)*(Number(a.scale)||1),ox=(Number(c.x)||0)+(Number(a.x)||0),oy=(Number(c.y)||0)+(Number(a.y)||0);if(typeof bbTrackScenePlayer==='function')bbTrackScenePlayer(ctx,x+w/2,y+h);ctx.save();ctx.translate(x+w/2+ox,y+h+oy);if(flip)ctx.scale(-1,1);k*=bbCanvasPlayerScale(ctx);const shift=centerClimb?(.5-bbArtCenter(im))*w*k:0;ctx.drawImage(im,-w*k/2+shift,-h*k,w*k,h*k);ctx.restore()}
 function bbShowCalibrationExport(){
  document.getElementById('bb-cal-export')?.remove();
  const text=JSON.stringify(bbCalibrationExport(),null,2);
