@@ -675,6 +675,42 @@ window.BBSceneAnims = (function () {
     return normToClient(sx / (activeScene ? activeScene.w : 1), sy / (activeScene ? activeScene.h : 1));
   }
 
+  // Playback belongs to one visit to a scene. Opening or panning the placer
+  // does not change the scene and therefore does not restart playback.
+  let playbackScene = null;
+  let playbackCanvas = null;
+  let overworldAway = false;
+  let waitingForTitleExit = false;
+
+  function clearSceneRuntime(sceneId) {
+    if (!sceneId) return;
+    const prefix = sceneId + ':';
+    for (const key of runtimeMap.keys()) {
+      if (key.startsWith(prefix)) runtimeMap.delete(key);
+    }
+  }
+
+  function resetPlayback() {
+    runtimeMap.clear();
+    lastFrameScene = '';
+    lastFrameTs = -1;
+  }
+
+  function syncOverworld(away) {
+    overworldAway = !!away;
+    if (overworldAway && playbackScene === 'overworld') {
+      clearSceneRuntime('overworld');
+      playbackScene = null;
+      playbackCanvas = null;
+      lastFrameScene = '';
+      lastFrameTs = -1;
+    }
+  }
+
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) resetPlayback();
+  });
+
   function draw(sceneId, layer, ctx, dt, meta) {
     if (!sceneId || !ctx || !meta) return;
     const _cv = meta.canvas || ctx.canvas;
@@ -688,6 +724,40 @@ window.BBSceneAnims = (function () {
     if (typeof ctx.getTransform === 'function') {
       try { matrix = ctx.getTransform(); } catch (e) {}
     }
+    if (sceneId === 'overworld' && overworldAway) {
+      activeScene = {
+        id: sceneId, label: meta.label || sceneId, w, h,
+        canvas: _cv, matrix, hasLayers: meta.hasLayers !== false, ts: now
+      };
+      return;
+    }
+
+    const replacedCanvas = playbackScene === sceneId && playbackCanvas && _cv !== playbackCanvas && !playbackCanvas.isConnected;
+    if (playbackScene !== sceneId || replacedCanvas) {
+      clearSceneRuntime(playbackScene);
+      clearSceneRuntime(sceneId);
+      playbackScene = sceneId;
+      lastFrameScene = '';
+      lastFrameTs = -1;
+    }
+    playbackCanvas = _cv;
+
+    // The map also renders behind the title screen. Hold sequences there so
+    // they begin only when the player actually starts or continues the game.
+    const titleVisible = !!document.getElementById('bb-title-screen');
+    const placerOpen = typeof BBAnimPlacer !== 'undefined' && BBAnimPlacer.isOpen && BBAnimPlacer.isOpen();
+    let holdForTitle = false;
+    if (titleVisible && !placerOpen) {
+      if (!waitingForTitleExit) {
+        resetPlayback();
+        waitingForTitleExit = true;
+      }
+      holdForTitle = true;
+    } else if (!titleVisible && waitingForTitleExit) {
+      resetPlayback();
+      waitingForTitleExit = false;
+    }
+
     activeScene = {
       id: sceneId,
       label: meta.label || sceneId,
@@ -712,7 +782,7 @@ window.BBSceneAnims = (function () {
       if (!rec) continue;
       const seqOn = hasSeq(item);
       if (seqOn) ensureSeq(rec, item);
-      if (shouldStep && !globalPaused && !item.paused) {
+      if (shouldStep && !holdForTitle && !globalPaused && !item.paused) {
         if (seqOn) advanceSeq(rec, item, dt);
         rec.inst.update(dt);
         if (!seqOn && item.path && item.path.enabled) {
@@ -862,6 +932,8 @@ window.BBSceneAnims = (function () {
   return {
     DEV_STORAGE_KEY,
     draw,
+    resetPlayback,
+    syncOverworld,
     getSceneList,
     getAllMerged,
     getActiveScene() { return activeScene; },
