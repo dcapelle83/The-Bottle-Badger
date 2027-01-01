@@ -11,6 +11,7 @@ window.BBAnim = (function () {
 
   function resolveUrl(src) {
     if (!src) return '';
+    if (src.startsWith('blob:') || src.startsWith('data:')) return src;
     return typeof BBAssets !== 'undefined' && BBAssets.resolve ? BBAssets.resolve(src) : src;
   }
 
@@ -18,7 +19,8 @@ window.BBAnim = (function () {
     const key = primarySrc + '|' + (fallbackSrc || '');
     if (sheetCache[key]) return sheetCache[key];
     const im = new Image();
-    const fallback = fallbackSrc || (primarySrc.endsWith('.webp') ? primarySrc.slice(0, -5) + '.png' : '');
+    const isLocal = primarySrc.startsWith('blob:') || primarySrc.startsWith('data:');
+    const fallback = isLocal ? '' : (fallbackSrc || (primarySrc.endsWith('.webp') ? primarySrc.slice(0, -5) + '.png' : ''));
     let triedFallback = false;
     im.onerror = () => {
       if (!triedFallback && fallback && fallback !== primarySrc) {
