@@ -1,0 +1,870 @@
+// In-game Animation Placer dev tool for The Bottle Badger (window.BBAnimPlacer).
+// Matches the dark-wood & gold style of Character Calibration and Store Layout Editor.
+// Works on both 390x844 phone (touch + pinch) and desktop (mouse + wheel).
+window.BBAnimPlacer = (function () {
+  let openState = false;
+  let rootEl = null;
+  let overlayEl = null;
+  let drawerEl = null;
+  let drawerBodyEl = null;
+  let sceneBadgeEl = null;
+  let placeBtnEl = null;
+  let globalPauseBtnEl = null;
+  let collapseBtnEl = null;
+  let activeTab = 'edit'; // 'edit' | 'path' | 'sheet' | 'export'
+  let placeMode = false;
+  let collapsed = false;
+  let activeSceneId = '';
+  let pollTimer = 0;
+
+  // Custom sheet loader state
+  let sheetState = {
+    name: 'custom-anim',
+    files: [],
+    urls: [],
+    isMulti: false,
+    cols: 3,
+    rows: 2,
+    fps: 8,
+    mode: 'loop',
+    previewInst: null,
+    previewRaf: 0,
+    previewLast: 0
+  };
+
+  // Pointer interaction state (drag / pinch / wheel)
+  const pointers = new Map();
+  let dragMode = null; // null | { type: 'item' | 'path-end', id }
+  let pinchState = null; // { id, startDist, origScale }
+
+  const SCENE_JUMPS = [
+    { label: '— Jump to scene —', fn: null },
+    { label: 'Overworld Map', fn: () => closeOverlaysToOverworld() },
+    { label: 'River Rail Trail', fn: () => openSceneSafe(() => { activeVenue = 'River Rail Trail'; openRiverTrail(false); }) },
+    { label: 'River Rail Dump', fn: () => openSceneSafe(() => { activeVenue = 'River Rail Trail'; openRiverTrail(true); }) },
+    { label: 'Brewery — Courtyard', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(0); }) },
+    { label: 'Brewery — East Storage', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(5); }) },
+    { label: 'Brewery — Rear Yard', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(6); }) },
+    { label: 'Brewery — East Hallway', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(7); }) },
+    { label: 'Brewery — Bottle Room', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(8); }) },
+    { label: 'Brewery — Barrel Room', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(9); }) },
+    { label: 'Brewery — Collapsed Storeroom', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(10); }) },
+    { label: 'Old Farm Yard', fn: () => openSceneSafe(() => { activeVenue = 'Old Farm'; openPrivy(true); }) },
+    { label: 'Old Farm Barn', fn: () => openSceneSafe(() => { activeVenue = 'Old Farm'; openBarn(false); }) },
+    { label: 'Old Farm Barn Loft', fn: () => openSceneSafe(() => { activeVenue = 'Old Farm'; openBarn(true); }) },
+    { label: 'Old Farm Barn Ledge', fn: () => openSceneSafe(() => { activeVenue = 'Old Farm'; openBarnRoof(false); }) },
+    { label: 'Old Farm Barn Roof', fn: () => openSceneSafe(() => { activeVenue = 'Old Farm'; openBarnRoof(true); }) },
+    { label: 'Odd Jobs Yard', fn: () => openSceneSafe(() => { activeVenue = 'Odd Jobs'; openWoodJob(); }) },
+    { label: 'Dump Dig', fn: () => openSceneSafe(() => { activeVenue = 'Dump Dig'; openDump(false); }) },
+    { label: 'Railroad Dump', fn: () => openSceneSafe(() => { activeVenue = 'Railroad Dump'; openDump(true); }) },
+    { label: 'Quarry Dig', fn: () => openSceneSafe(() => { activeVenue = 'Quarry Dig'; openDump(false, false, true); }) },
+    { label: 'Rail Picking', fn: () => openSceneSafe(() => { activeVenue = 'Rail Picking'; openRail(false); }) },
+    { label: 'Peter’s Field', fn: () => openSceneSafe(() => { activeVenue = 'Rail Picking'; openRail(true); }) },
+    { label: 'River Dive', fn: () => openSceneSafe(() => { activeVenue = 'River Dive'; openQuarry('river'); }) }
+  ];
+
+  function closeOverlaysToOverworld() {
+    document.querySelectorAll('body > div').forEach(el => {
+      if (el === rootEl || el === overlayEl || el.id === 'hud' || el.id === 'joy' || el.id === 'bb-startup') return;
+      const z = Number(window.getComputedStyle(el).zIndex) || 0;
+      if (z >= 90 && z < 1500) el.remove();
+    });
+    if (typeof dumpActive !== 'undefined') dumpActive = false;
+    if (typeof homeOverlay !== 'undefined') homeOverlay = false;
+    if (typeof activeVenue !== 'undefined') activeVenue = '';
+  }
+
+  function openSceneSafe(fn) {
+    closeOverlaysToOverworld();
+    try { fn(); } catch (e) { alert('Could not open scene: ' + e.message); }
+    setTimeout(syncActiveScene, 180);
+  }
+
+  function getScene() {
+    return typeof BBSceneAnims !== 'undefined' ? BBSceneAnims.getActiveScene() : null;
+  }
+
+  function getCurrentSceneId() {
+    const sc = getScene();
+    return sc ? sc.id : (activeSceneId || 'overworld');
+  }
+
+  function getSelectedItem() {
+    if (typeof BBSceneAnims === 'undefined') return null;
+    const sid = getCurrentSceneId();
+    const list = BBSceneAnims.getSceneList(sid);
+    const selId = BBSceneAnims.getSelectedId();
+    return list.find(i => i.id === selId) || list[0] || null;
+  }
+
+  function syncActiveScene() {
+    if (!openState) return;
+    const sc = getScene();
+    const sid = sc ? sc.id : 'overworld';
+    if (sceneBadgeEl) {
+      sceneBadgeEl.textContent = sc ? (sc.label + ' [' + sc.id + ']') : 'Waiting for scene…';
+    }
+    if (sid !== activeSceneId) {
+      activeSceneId = sid;
+      const list = BBSceneAnims.getSceneList(sid);
+      if (list.length && !list.some(i => i.id === BBSceneAnims.getSelectedId())) {
+        BBSceneAnims.setSelectedId(list[0].id);
+      }
+      renderDrawer();
+    }
+  }
+
+  function positionOverlay() {
+    if (!overlayEl || !openState) return;
+    const sc = getScene();
+    if (!sc || !sc.canvas) {
+      overlayEl.style.display = 'none';
+      return;
+    }
+    const r = sc.canvas.getBoundingClientRect();
+    overlayEl.style.display = 'block';
+    overlayEl.style.left = r.left + 'px';
+    overlayEl.style.top = r.top + 'px';
+    overlayEl.style.width = r.width + 'px';
+    overlayEl.style.height = r.height + 'px';
+  }
+
+  function handlePointerDown(e) {
+    if (!openState || typeof BBSceneAnims === 'undefined') return;
+    e.preventDefault();
+    overlayEl.setPointerCapture?.(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Two-finger pinch to scale
+    if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      const sel = getSelectedItem();
+      if (sel) {
+        dragMode = null;
+        pinchState = {
+          id: sel.id,
+          startDist: Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+          origScale: sel.scale || 1
+        };
+      }
+      return;
+    }
+
+    const hit = BBSceneAnims.hitTest(e.clientX, e.clientY);
+    const sid = getCurrentSceneId();
+    if (hit && hit.type === 'path-end') {
+      BBSceneAnims.setSelectedId(hit.item.id);
+      dragMode = { type: 'path-end', id: hit.item.id };
+      renderDrawer();
+      return;
+    }
+    if (hit && hit.type === 'item') {
+      BBSceneAnims.setSelectedId(hit.item.id);
+      dragMode = { type: 'item', id: hit.item.id };
+      renderDrawer();
+      return;
+    }
+    if (placeMode) {
+      const norm = BBSceneAnims.clientToNorm(e.clientX, e.clientY);
+      if (norm) {
+        const current = getSelectedItem();
+        const animName = current ? current.anim : (BBAnim.list()[0] || 'duck-fly');
+        const created = BBSceneAnims.add(sid, { anim: animName, x: norm.x, y: norm.y, scale: current ? current.scale : 1 });
+        dragMode = { type: 'item', id: created.id };
+        placeMode = false;
+        updateTopButtons();
+        renderDrawer();
+      }
+    }
+  }
+
+  function handlePointerMove(e) {
+    if (!openState || !pointers.has(e.pointerId)) return;
+    e.preventDefault();
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const sid = getCurrentSceneId();
+
+    if (pinchState && pointers.size === 2) {
+      const pts = [...pointers.values()];
+      const dist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+      const nextScale = Math.max(0.15, Math.min(6, pinchState.origScale * (dist / pinchState.startDist)));
+      BBSceneAnims.update(sid, pinchState.id, { scale: Number(nextScale.toFixed(2)) });
+      syncLiveReadouts();
+      return;
+    }
+
+    if (dragMode) {
+      const norm = BBSceneAnims.clientToNorm(e.clientX, e.clientY);
+      if (!norm) return;
+      const list = BBSceneAnims.getSceneList(sid);
+      const item = list.find(i => i.id === dragMode.id);
+      if (!item) return;
+      if (dragMode.type === 'item') {
+        const dx = norm.x - item.x;
+        const dy = norm.y - item.y;
+        const patch = { x: Number(norm.x.toFixed(4)), y: Number(norm.y.toFixed(4)) };
+        if (item.path && item.path.enabled) {
+          patch.path = {
+            ...item.path,
+            endX: Number(Math.max(0, Math.min(1, item.path.endX + dx)).toFixed(4)),
+            endY: Number(Math.max(0, Math.min(1, item.path.endY + dy)).toFixed(4))
+          };
+        }
+        BBSceneAnims.update(sid, dragMode.id, patch);
+      } else if (dragMode.type === 'path-end' && item.path && item.path.enabled) {
+        BBSceneAnims.update(sid, dragMode.id, {
+          path: { ...item.path, endX: Number(norm.x.toFixed(4)), endY: Number(norm.y.toFixed(4)) }
+        });
+      }
+      syncLiveReadouts();
+    }
+  }
+
+  function handlePointerUp(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchState = null;
+    if (pointers.size === 0) {
+      dragMode = null;
+      renderDrawer();
+    }
+  }
+
+  function handleWheel(e) {
+    if (!openState) return;
+    const sel = getSelectedItem();
+    if (!sel) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.07 : 0.93;
+    const next = Math.max(0.15, Math.min(6, (sel.scale || 1) * factor));
+    BBSceneAnims.update(getCurrentSceneId(), sel.id, { scale: Number(next.toFixed(2)) });
+    syncLiveReadouts();
+  }
+
+  function syncLiveReadouts() {
+    const sel = getSelectedItem();
+    if (!sel || !drawerBodyEl) return;
+    const scaleVal = drawerBodyEl.querySelector('[data-ap-scale-val]');
+    const scaleRange = drawerBodyEl.querySelector('[data-ap-scale-range]');
+    const posVal = drawerBodyEl.querySelector('[data-ap-pos-val]');
+    if (scaleVal) scaleVal.textContent = (sel.scale || 1).toFixed(2) + 'x';
+    if (scaleRange) scaleRange.value = String(sel.scale || 1);
+    if (posVal) posVal.textContent = Math.round(sel.x * 100) + '% , ' + Math.round(sel.y * 100) + '%';
+  }
+
+  function updateTopButtons() {
+    if (placeBtnEl) {
+      placeBtnEl.classList.toggle('is-active', placeMode);
+      placeBtnEl.textContent = placeMode ? 'Tap scene…' : '+ Tap Place';
+    }
+    if (globalPauseBtnEl) {
+      const paused = BBSceneAnims.isGlobalPaused();
+      globalPauseBtnEl.textContent = paused ? '▶ Play' : '⏸ Pause';
+    }
+    if (collapseBtnEl) {
+      collapseBtnEl.textContent = collapsed ? '▴ Show' : '▾ Hide';
+    }
+    if (drawerEl) {
+      drawerEl.classList.toggle('is-collapsed', collapsed);
+    }
+  }
+
+  function stopPreview() {
+    if (sheetState.previewRaf) {
+      cancelAnimationFrame(sheetState.previewRaf);
+      sheetState.previewRaf = 0;
+    }
+  }
+
+  function buildRegistrySnippet() {
+    const cleanName = (sheetState.name || 'custom-anim').trim().toLowerCase().replace(/[^a-z0-9-_]+/g, '-') || 'custom-anim';
+    const folder = 'assets/anim/' + cleanName + '/';
+    if (sheetState.isMulti && sheetState.files.length > 1) {
+      const list = sheetState.files.map(f => "    '" + folder + f.name + "'").join(',\n');
+      return (
+        '// Copy files into: ' + folder + '\n' +
+        "BBAnim.register('" + cleanName + "', {\n" +
+        '  frames: [\n' + list + '\n  ],\n' +
+        '  fps: ' + (Number(sheetState.fps) || 8) + ',\n' +
+        "  mode: '" + sheetState.mode + "'\n" +
+        '});'
+      );
+    }
+    const fname = sheetState.files[0] ? sheetState.files[0].name : (cleanName + '-sheet.webp');
+    return (
+      '// Copy file into: ' + folder + fname + '\n' +
+      "BBAnim.register('" + cleanName + "', {\n" +
+      "  src: '" + folder + fname + "',\n" +
+      '  cols: ' + (Number(sheetState.cols) || 1) + ',\n' +
+      '  rows: ' + (Number(sheetState.rows) || 1) + ',\n' +
+      '  frames: ' + ((Number(sheetState.cols) || 1) * (Number(sheetState.rows) || 1)) + ',\n' +
+      '  fps: ' + (Number(sheetState.fps) || 8) + ',\n' +
+      "  mode: '" + sheetState.mode + "'\n" +
+      '});'
+    );
+  }
+
+  function registerTempPreview(regName) {
+    if (!sheetState.urls.length) return null;
+    const cols = Math.max(1, Number(sheetState.cols) || 1);
+    const rows = Math.max(1, Number(sheetState.rows) || 1);
+    const fps = Math.max(1, Number(sheetState.fps) || 8);
+    const mode = sheetState.mode || 'loop';
+    if (sheetState.isMulti && sheetState.urls.length > 1) {
+      BBAnim.register(regName, { frames: sheetState.urls.slice(), fps, mode });
+    } else {
+      BBAnim.register(regName, { src: sheetState.urls[0], cols, rows, frames: cols * rows, fps, mode });
+    }
+    return BBAnim.create(regName, {});
+  }
+
+  function startPreviewLoop(canvas) {
+    stopPreview();
+    if (!canvas || !sheetState.urls.length) return;
+    sheetState.previewInst = registerTempPreview('__placer_preview__');
+    sheetState.previewLast = 0;
+    const pctx = canvas.getContext('2d');
+    function step(ts) {
+      if (!openState || activeTab !== 'sheet' || !canvas.isConnected) {
+        sheetState.previewRaf = 0;
+        return;
+      }
+      const dt = Math.min(0.05, (ts - (sheetState.previewLast || ts)) / 1000);
+      sheetState.previewLast = ts;
+      pctx.clearRect(0, 0, canvas.width, canvas.height);
+      pctx.fillStyle = '#1b140d';
+      pctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (sheetState.previewInst) {
+        sheetState.previewInst.update(dt);
+        sheetState.previewInst.draw(pctx, canvas.width / 2, canvas.height / 2, 72, 72, { anchor: 'center' });
+      }
+      sheetState.previewRaf = requestAnimationFrame(step);
+    }
+    sheetState.previewRaf = requestAnimationFrame(step);
+  }
+
+  function renderDrawer() {
+    if (!drawerBodyEl || !openState) return;
+    stopPreview();
+    drawerEl.querySelectorAll('[data-ap-tab]').forEach(b => {
+      b.classList.toggle('is-active', b.dataset.apTab === activeTab);
+    });
+    const sid = getCurrentSceneId();
+    const sc = getScene();
+    const list = BBSceneAnims.getSceneList(sid);
+    const sel = getSelectedItem();
+    drawerBodyEl.innerHTML = '';
+
+    if (activeTab === 'edit') {
+      const row = document.createElement('div');
+      row.className = 'bb-ap-chips';
+      list.forEach((it, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'bb-ap-chip' + (sel && it.id === sel.id ? ' is-active' : '');
+        b.textContent = (idx + 1) + '. ' + it.anim;
+        b.onclick = () => { BBSceneAnims.setSelectedId(it.id); renderDrawer(); };
+        row.append(b);
+      });
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'bb-ap-btn bb-ap-btn-gold';
+      addBtn.textContent = '+ Add Here';
+      addBtn.onclick = () => {
+        const animName = sel ? sel.anim : (BBAnim.list()[0] || 'duck-fly');
+        BBSceneAnims.add(sid, { anim: animName, x: 0.5, y: 0.5, scale: 1 });
+        renderDrawer();
+      };
+      row.append(addBtn);
+      drawerBodyEl.append(row);
+
+      if (!sel) {
+        const empty = document.createElement('div');
+        empty.className = 'bb-ap-note';
+        empty.textContent = 'No animations in this scene yet. Tap "+ Add Here" or "+ Tap Place" and tap the scene.';
+        drawerBodyEl.append(empty);
+        return;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'bb-ap-grid';
+
+      const animNames = BBAnim.list().filter(n => n !== '__placer_preview__');
+      const selAnim = document.createElement('select');
+      selAnim.className = 'bb-ap-input';
+      for (const n of animNames) {
+        const o = document.createElement('option');
+        o.value = o.textContent = n;
+        if (n === sel.anim) o.selected = true;
+        selAnim.append(o);
+      }
+      selAnim.onchange = () => { BBSceneAnims.update(sid, sel.id, { anim: selAnim.value }); renderDrawer(); };
+      grid.append(makeField('Anim', selAnim));
+
+      const scaleWrap = document.createElement('div');
+      scaleWrap.className = 'bb-ap-inline';
+      const scaleRange = document.createElement('input');
+      scaleRange.type = 'range';
+      scaleRange.min = '0.2';
+      scaleRange.max = '4';
+      scaleRange.step = '0.02';
+      scaleRange.value = String(sel.scale || 1);
+      scaleRange.dataset.apScaleRange = '1';
+      scaleRange.style.flex = '1';
+      const scaleVal = document.createElement('span');
+      scaleVal.dataset.apScaleVal = '1';
+      scaleVal.textContent = (sel.scale || 1).toFixed(2) + 'x';
+      scaleRange.oninput = () => {
+        BBSceneAnims.update(sid, sel.id, { scale: Number(scaleRange.value) });
+        scaleVal.textContent = Number(scaleRange.value).toFixed(2) + 'x';
+      };
+      scaleWrap.append(scaleRange, scaleVal);
+      grid.append(makeField('Scale', scaleWrap));
+
+      const fpsIn = document.createElement('input');
+      fpsIn.type = 'number';
+      fpsIn.className = 'bb-ap-input';
+      fpsIn.min = '1';
+      fpsIn.max = '60';
+      fpsIn.placeholder = 'default';
+      fpsIn.value = sel.fps ? String(sel.fps) : '';
+      fpsIn.onchange = () => {
+        const v = fpsIn.value.trim();
+        BBSceneAnims.update(sid, sel.id, { fps: v ? Number(v) : null });
+      };
+      grid.append(makeField('FPS', fpsIn));
+
+      const nudgeWrap = document.createElement('div');
+      nudgeWrap.className = 'bb-ap-inline';
+      const posVal = document.createElement('span');
+      posVal.dataset.apPosVal = '1';
+      posVal.className = 'bb-ap-pos';
+      posVal.textContent = Math.round(sel.x * 100) + '% , ' + Math.round(sel.y * 100) + '%';
+      const nudge = (dx, dy) => {
+        const cur = getSelectedItem();
+        if (!cur) return;
+        BBSceneAnims.update(sid, cur.id, {
+          x: Number(Math.max(0, Math.min(1, cur.x + dx)).toFixed(4)),
+          y: Number(Math.max(0, Math.min(1, cur.y + dy)).toFixed(4))
+        });
+        syncLiveReadouts();
+      };
+      [['←', -0.005, 0], ['↑', 0, -0.005], ['↓', 0, 0.005], ['→', 0.005, 0]].forEach(([lbl, dx, dy]) => {
+        const nb = document.createElement('button');
+        nb.type = 'button';
+        nb.className = 'bb-ap-btn bb-ap-nudge';
+        nb.textContent = lbl;
+        nb.onclick = () => nudge(dx, dy);
+        nudgeWrap.append(nb);
+      });
+      nudgeWrap.append(posVal);
+      grid.append(makeField('Nudge', nudgeWrap));
+
+      drawerBodyEl.append(grid);
+
+      const actRow = document.createElement('div');
+      actRow.className = 'bb-ap-actions';
+
+      const flipBtn = makeBtn(sel.flipX ? 'Flip X: ON' : 'Flip X: OFF', () => {
+        BBSceneAnims.update(sid, sel.id, { flipX: !sel.flipX });
+        renderDrawer();
+      }, sel.flipX);
+
+      const layerSupported = !sc || sc.hasLayers !== false;
+      const layerBtn = makeBtn(sel.layer === 'behind' ? 'Layer: Behind' : 'Layer: Front', () => {
+        BBSceneAnims.update(sid, sel.id, { layer: sel.layer === 'behind' ? 'front' : 'behind' });
+        renderDrawer();
+      }, sel.layer === 'behind');
+      layerBtn.disabled = !layerSupported;
+
+      const pauseBtn = makeBtn(sel.paused ? '▶ Play' : '⏸ Pause', () => {
+        BBSceneAnims.update(sid, sel.id, { paused: !sel.paused });
+        renderDrawer();
+      }, sel.paused);
+
+      const dupBtn = makeBtn('Duplicate', () => {
+        BBSceneAnims.duplicate(sid, sel.id);
+        renderDrawer();
+      });
+
+      const delBtn = makeBtn('Delete', () => {
+        BBSceneAnims.remove(sid, sel.id);
+        renderDrawer();
+      });
+      delBtn.classList.add('bb-ap-btn-danger');
+
+      actRow.append(flipBtn, layerBtn, pauseBtn, dupBtn, delBtn);
+      drawerBodyEl.append(actRow);
+    } else if (activeTab === 'path') {
+      if (!sel) {
+        drawerBodyEl.innerHTML = '<div class="bb-ap-note">Select or add an animation instance first.</div>';
+        return;
+      }
+      const p = sel.path && sel.path.enabled ? sel.path : null;
+      const toggleRow = document.createElement('div');
+      toggleRow.className = 'bb-ap-actions';
+      const enBtn = makeBtn(p ? 'Path: ENABLED' : 'Path: OFF (Enable)', () => {
+        if (p) {
+          BBSceneAnims.update(sid, sel.id, { path: null });
+        } else {
+          BBSceneAnims.update(sid, sel.id, {
+            path: {
+              enabled: true,
+              endX: Number(Math.min(0.95, sel.x + 0.35).toFixed(4)),
+              endY: sel.y,
+              duration: 7,
+              pingpong: true,
+              autoFlip: true
+            }
+          });
+        }
+        renderDrawer();
+      }, !!p);
+      toggleRow.append(enBtn);
+      drawerBodyEl.append(toggleRow);
+
+      if (p) {
+        const hint = document.createElement('div');
+        hint.className = 'bb-ap-note';
+        hint.textContent = 'Drag the orange END pin directly on the scene, or fine-tune below:';
+        drawerBodyEl.append(hint);
+
+        const grid = document.createElement('div');
+        grid.className = 'bb-ap-grid';
+
+        const exIn = document.createElement('input');
+        exIn.type = 'range'; exIn.min = '0'; exIn.max = '1'; exIn.step = '0.01'; exIn.value = String(p.endX);
+        exIn.oninput = () => BBSceneAnims.update(sid, sel.id, { path: { ...p, endX: Number(exIn.value) } });
+        grid.append(makeField('End X', exIn));
+
+        const eyIn = document.createElement('input');
+        eyIn.type = 'range'; eyIn.min = '0'; eyIn.max = '1'; eyIn.step = '0.01'; eyIn.value = String(p.endY);
+        eyIn.oninput = () => BBSceneAnims.update(sid, sel.id, { path: { ...p, endY: Number(eyIn.value) } });
+        grid.append(makeField('End Y', eyIn));
+
+        const durIn = document.createElement('input');
+        durIn.type = 'number'; durIn.className = 'bb-ap-input'; durIn.min = '0.5'; durIn.max = '120'; durIn.step = '0.5'; durIn.value = String(p.duration);
+        durIn.onchange = () => BBSceneAnims.update(sid, sel.id, { path: { ...p, duration: Number(durIn.value) || 6 } });
+        grid.append(makeField('Sec', durIn));
+
+        const opts = document.createElement('div');
+        opts.className = 'bb-ap-inline';
+        const ppBtn = makeBtn(p.pingpong ? 'Ping-pong: ON' : 'Loop 1-way', () => {
+          BBSceneAnims.update(sid, sel.id, { path: { ...p, pingpong: !p.pingpong } });
+          renderDrawer();
+        }, p.pingpong);
+        const afBtn = makeBtn(p.autoFlip ? 'Auto-flip: ON' : 'Auto-flip: OFF', () => {
+          BBSceneAnims.update(sid, sel.id, { path: { ...p, autoFlip: !p.autoFlip } });
+          renderDrawer();
+        }, p.autoFlip);
+        opts.append(ppBtn, afBtn);
+        grid.append(makeField('Motion', opts));
+        drawerBodyEl.append(grid);
+      }
+    } else if (activeTab === 'sheet') {
+      const top = document.createElement('div');
+      top.className = 'bb-ap-sheet-top';
+
+      const prevCanvas = document.createElement('canvas');
+      prevCanvas.width = 96;
+      prevCanvas.height = 96;
+      prevCanvas.className = 'bb-ap-preview';
+      top.append(prevCanvas);
+
+      const controls = document.createElement('div');
+      controls.className = 'bb-ap-grid';
+      controls.style.flex = '1';
+
+      const fileIn = document.createElement('input');
+      fileIn.type = 'file';
+      fileIn.accept = 'image/png,image/webp,image/*';
+      fileIn.multiple = true;
+      fileIn.className = 'bb-ap-input';
+      fileIn.onchange = () => {
+        const files = Array.from(fileIn.files || []);
+        if (!files.length) return;
+        sheetState.urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+        sheetState.files = files;
+        sheetState.urls = files.map(f => URL.createObjectURL(f));
+        sheetState.isMulti = files.length > 1;
+        const base = files[0].name.replace(/\.[^.]+$/, '').replace(/[-_]?\d+$/, '').toLowerCase().replace(/[^a-z0-9-_]+/g, '-');
+        if (base) sheetState.name = base;
+        renderDrawer();
+      };
+      controls.append(makeField('Files', fileIn));
+
+      const nameIn = document.createElement('input');
+      nameIn.type = 'text';
+      nameIn.className = 'bb-ap-input';
+      nameIn.value = sheetState.name;
+      nameIn.oninput = () => { sheetState.name = nameIn.value; snippetEl.value = buildRegistrySnippet(); };
+      controls.append(makeField('Name', nameIn));
+
+      const colsIn = document.createElement('input');
+      colsIn.type = 'number'; colsIn.min = '1'; colsIn.max = '32'; colsIn.className = 'bb-ap-input';
+      colsIn.value = String(sheetState.cols);
+      colsIn.disabled = sheetState.isMulti;
+      colsIn.oninput = () => { sheetState.cols = Number(colsIn.value) || 1; snippetEl.value = buildRegistrySnippet(); startPreviewLoop(prevCanvas); };
+
+      const rowsIn = document.createElement('input');
+      rowsIn.type = 'number'; rowsIn.min = '1'; rowsIn.max = '32'; rowsIn.className = 'bb-ap-input';
+      rowsIn.value = String(sheetState.rows);
+      rowsIn.disabled = sheetState.isMulti;
+      rowsIn.oninput = () => { sheetState.rows = Number(rowsIn.value) || 1; snippetEl.value = buildRegistrySnippet(); startPreviewLoop(prevCanvas); };
+
+      const crWrap = document.createElement('div');
+      crWrap.className = 'bb-ap-inline';
+      crWrap.append(colsIn, document.createTextNode('×'), rowsIn);
+      controls.append(makeField('Cols×Rows', crWrap));
+
+      const fpsIn = document.createElement('input');
+      fpsIn.type = 'number'; fpsIn.min = '1'; fpsIn.max = '60'; fpsIn.className = 'bb-ap-input';
+      fpsIn.value = String(sheetState.fps);
+      fpsIn.oninput = () => { sheetState.fps = Number(fpsIn.value) || 8; snippetEl.value = buildRegistrySnippet(); startPreviewLoop(prevCanvas); };
+
+      const modeSel = document.createElement('select');
+      modeSel.className = 'bb-ap-input';
+      ['loop', 'once-hold', 'pingpong'].forEach(m => {
+        const o = document.createElement('option');
+        o.value = o.textContent = m;
+        if (m === sheetState.mode) o.selected = true;
+        modeSel.append(o);
+      });
+      modeSel.onchange = () => { sheetState.mode = modeSel.value; snippetEl.value = buildRegistrySnippet(); startPreviewLoop(prevCanvas); };
+
+      const fmWrap = document.createElement('div');
+      fmWrap.className = 'bb-ap-inline';
+      fmWrap.append(fpsIn, modeSel);
+      controls.append(makeField('FPS/Mode', fmWrap));
+
+      top.append(controls);
+      drawerBodyEl.append(top);
+
+      const snippetEl = document.createElement('textarea');
+      snippetEl.className = 'bb-ap-code';
+      snippetEl.rows = 4;
+      snippetEl.readOnly = true;
+      snippetEl.value = buildRegistrySnippet();
+      drawerBodyEl.append(snippetEl);
+
+      const actRow = document.createElement('div');
+      actRow.className = 'bb-ap-actions';
+      const regBtn = makeBtn('Register & Place on Scene', () => {
+        if (!sheetState.urls.length) { alert('Pick a sprite sheet or frame files first.'); return; }
+        const cleanName = (sheetState.name || 'custom-anim').trim().toLowerCase().replace(/[^a-z0-9-_]+/g, '-') || 'custom-anim';
+        registerTempPreview(cleanName);
+        BBSceneAnims.add(sid, { anim: cleanName, x: 0.5, y: 0.5, scale: 1 });
+        activeTab = 'edit';
+        renderDrawer();
+      });
+      regBtn.classList.add('bb-ap-btn-gold');
+
+      const copySnip = makeBtn('Copy Registry Code', () => copyText(snippetEl.value, 'Registry snippet copied!'));
+      actRow.append(regBtn, copySnip);
+      drawerBodyEl.append(actRow);
+
+      if (sheetState.urls.length) startPreviewLoop(prevCanvas);
+    } else if (activeTab === 'export') {
+      const code = BBSceneAnims.exportModule();
+      const actRow = document.createElement('div');
+      actRow.className = 'bb-ap-actions';
+
+      const copyBtn = makeBtn('Copy scene-anims.js', () => copyText(code, 'Copied js/data/scene-anims.js!'));
+      copyBtn.classList.add('bb-ap-btn-gold');
+
+      const dlBtn = makeBtn('Download scene-anims.js', () => {
+        const blob = new Blob([code], { type: 'application/javascript' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'scene-anims.js';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      const resetSceneBtn = makeBtn('Reset Scene', () => {
+        if (!confirm('Reset animations in "' + sid + '" back to shipped defaults?')) return;
+        BBSceneAnims.resetScene(sid);
+        renderDrawer();
+      });
+
+      const resetAllBtn = makeBtn('Reset All', () => {
+        if (!confirm('Clear ALL dev animation edits and revert to js/data/scene-anims.js?')) return;
+        BBSceneAnims.resetAll();
+        renderDrawer();
+      });
+      resetAllBtn.classList.add('bb-ap-btn-danger');
+
+      actRow.append(copyBtn, dlBtn, resetSceneBtn, resetAllBtn);
+      drawerBodyEl.append(actRow);
+
+      const ta = document.createElement('textarea');
+      ta.className = 'bb-ap-code';
+      ta.rows = 5;
+      ta.value = code;
+      drawerBodyEl.append(ta);
+
+      const impRow = document.createElement('div');
+      impRow.className = 'bb-ap-actions';
+      const impBtn = makeBtn('Import from Box Above', () => {
+        try {
+          const res = BBSceneAnims.importData(ta.value);
+          alert('Imported ' + res.instances + ' animations across ' + res.scenes + ' scene(s).');
+          activeTab = 'edit';
+          renderDrawer();
+        } catch (e) {
+          alert('Import error: ' + e.message);
+        }
+      });
+      impRow.append(impBtn);
+      drawerBodyEl.append(impRow);
+    }
+  }
+
+  function copyText(txt, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => alert(okMsg)).catch(() => prompt('Copy this:', txt));
+    } else {
+      prompt('Copy this:', txt);
+    }
+  }
+
+  function makeField(label, inputEl) {
+    const wrap = document.createElement('label');
+    wrap.className = 'bb-ap-field';
+    const sp = document.createElement('span');
+    sp.textContent = label;
+    wrap.append(sp, inputEl);
+    return wrap;
+  }
+
+  function makeBtn(label, fn, active = false) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bb-ap-btn' + (active ? ' is-active' : '');
+    b.textContent = label;
+    b.onclick = fn;
+    return b;
+  }
+
+  function open() {
+    if (openState) return;
+    if (typeof BBSceneAnims === 'undefined') {
+      alert('BBSceneAnims runtime not loaded.');
+      return;
+    }
+    openState = true;
+    placeMode = false;
+    collapsed = false;
+    activeSceneId = '';
+
+    overlayEl = document.createElement('div');
+    overlayEl.id = 'bb-anim-placer-overlay';
+    overlayEl.addEventListener('pointerdown', handlePointerDown);
+    overlayEl.addEventListener('pointermove', handlePointerMove);
+    overlayEl.addEventListener('pointerup', handlePointerUp);
+    overlayEl.addEventListener('pointercancel', handlePointerUp);
+    overlayEl.addEventListener('wheel', handleWheel, { passive: false });
+    document.body.append(overlayEl);
+
+    rootEl = document.createElement('div');
+    rootEl.id = 'bb-anim-placer-ui';
+
+    const topBar = document.createElement('div');
+    topBar.className = 'bb-ap-topbar';
+
+    sceneBadgeEl = document.createElement('span');
+    sceneBadgeEl.className = 'bb-ap-badge';
+    sceneBadgeEl.textContent = 'Animation Placer';
+
+    const jumpSel = document.createElement('select');
+    jumpSel.className = 'bb-ap-jump';
+    jumpSel.setAttribute('aria-label', 'Jump to scene');
+    SCENE_JUMPS.forEach((s, idx) => {
+      const o = document.createElement('option');
+      o.value = String(idx);
+      o.textContent = s.label;
+      jumpSel.append(o);
+    });
+    jumpSel.onchange = () => {
+      const entry = SCENE_JUMPS[Number(jumpSel.value)];
+      jumpSel.value = '0';
+      if (entry && entry.fn) entry.fn();
+    };
+
+    placeBtnEl = makeBtn('+ Tap Place', () => {
+      placeMode = !placeMode;
+      updateTopButtons();
+    });
+
+    globalPauseBtnEl = makeBtn('⏸ Pause', () => {
+      BBSceneAnims.setGlobalPaused(!BBSceneAnims.isGlobalPaused());
+      updateTopButtons();
+    });
+
+    collapseBtnEl = makeBtn('▾ Hide', () => {
+      collapsed = !collapsed;
+      updateTopButtons();
+    });
+
+    const closeBtn = makeBtn('✕', close);
+    closeBtn.classList.add('bb-ap-btn-danger');
+    closeBtn.setAttribute('aria-label', 'Close Animation Placer');
+
+    topBar.append(sceneBadgeEl, jumpSel, placeBtnEl, globalPauseBtnEl, collapseBtnEl, closeBtn);
+    rootEl.append(topBar);
+
+    drawerEl = document.createElement('div');
+    drawerEl.className = 'bb-ap-drawer';
+
+    const tabs = document.createElement('div');
+    tabs.className = 'bb-ap-tabs';
+    [['edit', 'Edit'], ['path', 'Path'], ['sheet', 'Load Sheet'], ['export', 'Export / Import']].forEach(([key, label]) => {
+      const tb = document.createElement('button');
+      tb.type = 'button';
+      tb.dataset.apTab = key;
+      tb.className = 'bb-ap-tab';
+      tb.textContent = label;
+      tb.onclick = () => { activeTab = key; collapsed = false; updateTopButtons(); renderDrawer(); };
+      tabs.append(tb);
+    });
+
+    drawerBodyEl = document.createElement('div');
+    drawerBodyEl.className = 'bb-ap-body';
+
+    drawerEl.append(tabs, drawerBodyEl);
+    rootEl.append(drawerEl);
+    document.body.append(rootEl);
+
+    updateTopButtons();
+    syncActiveScene();
+    positionOverlay();
+    renderDrawer();
+
+    pollTimer = window.setInterval(() => {
+      syncActiveScene();
+      positionOverlay();
+    }, 180);
+  }
+
+  function close() {
+    if (!openState) return;
+    openState = false;
+    stopPreview();
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = 0; }
+    pointers.clear();
+    dragMode = null;
+    pinchState = null;
+    overlayEl?.remove();
+    rootEl?.remove();
+    overlayEl = null;
+    rootEl = null;
+    drawerEl = null;
+    drawerBodyEl = null;
+  }
+
+  return {
+    open,
+    close,
+    isOpen() { return openState; }
+  };
+})();

@@ -800,3 +800,192 @@ body.joy-right .bb-control-bar {
   justify-content: flex-end !important;
   padding: 8px 126px 18px 14px !important;
 }
+
+/* === In-game Animation Placer Dev Tool === */
+#bb-anim-placer-overlay {
+  position: fixed;
+  z-index: 1550;
+  touch-action: none;
+  cursor: grab;
+  background: transparent;
+}
+#bb-anim-placer-overlay:active { cursor: grabbing; }
+#bb-anim-placer-ui {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  pointer-events: none;
+  font-family: Georgia, serif;
+  color: #f4dfb5;
+}
+.bb-ap-topbar {
+  pointer-events: auto;
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  background: rgba(31, 23, 15, 0.94);
+  border: 1.5px solid #b99a64;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+}
+.bb-ap-badge {
+  font-size: 12px;
+  font-weight: bold;
+  color: #ffd77a;
+  margin-right: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 155px;
+}
+.bb-ap-jump {
+  background: #2f2318;
+  color: #f4dfb5;
+  border: 1px solid #9d8052;
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+  max-width: 145px;
+}
+.bb-ap-drawer {
+  pointer-events: auto;
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  background: rgba(31, 23, 15, 0.95);
+  border: 1.5px solid #b99a64;
+  border-radius: 12px;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  max-height: 44dvh;
+  overflow: hidden;
+}
+@media (min-width: 780px) {
+  .bb-ap-drawer {
+    left: auto;
+    width: 390px;
+    max-height: 62dvh;
+  }
+}
+.bb-ap-drawer.is-collapsed .bb-ap-body { display: none; }
+.bb-ap-tabs {
+  display: flex;
+  border-bottom: 1px solid #6b5435;
+  background: #261c12;
+}
+.bb-ap-tab {
+  position: static !important;
+  flex: 1;
+  background: transparent;
+  color: #cbb489;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 7px 4px;
+  font-size: 12px;
+  font-family: Georgia, serif;
+  cursor: pointer;
+}
+.bb-ap-tab.is-active {
+  color: #ffd77a;
+  border-bottom-color: #ffd77a;
+  background: rgba(185, 154, 100, 0.12);
+}
+.bb-ap-body {
+  padding: 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bb-ap-chips, .bb-ap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.bb-ap-chip, .bb-ap-btn {
+  position: static !important;
+  background: #3a2b1d;
+  color: #f4dfb5;
+  border: 1px solid #9d8052;
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: Georgia, serif;
+  cursor: pointer;
+  line-height: 1.1;
+}
+.bb-ap-chip.is-active, .bb-ap-btn.is-active {
+  background: #6c4f24;
+  border-color: #ffd77a;
+  color: #fff6dc;
+}
+.bb-ap-btn-gold {
+  background: #7c5b28;
+  border-color: #ffd77a;
+  color: #fff6dc;
+  font-weight: bold;
+}
+.bb-ap-btn-danger {
+  background: #5c251d;
+  border-color: #c96c5b;
+  color: #ffdcd5;
+}
+.bb-ap-nudge { padding: 4px 7px; font-weight: bold; }
+.bb-ap-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.bb-ap-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: #d7be8f;
+}
+.bb-ap-inline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bb-ap-input {
+  background: #22180f;
+  color: #f4dfb5;
+  border: 1px solid #7f6541;
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.bb-ap-pos { font-size: 11px; color: #e8cc91; white-space: nowrap; }
+.bb-ap-note { font-size: 12px; color: #d8c196; line-height: 1.35; }
+.bb-ap-sheet-top { display: flex; gap: 8px; align-items: flex-start; }
+.bb-ap-preview {
+  width: 84px;
+  height: 84px;
+  flex: none;
+  border: 1px solid #9d8052;
+  border-radius: 8px;
+  background: #1b140d;
+}
+.bb-ap-code {
+  width: 100%;
+  box-sizing: border-box;
+  background: #18120c;
+  color: #e8d5ae;
+  border: 1px solid #7f6541;
+  border-radius: 6px;
+  padding: 6px;
+  font: 11px/1.35 monospace;
+  resize: vertical;
+}
