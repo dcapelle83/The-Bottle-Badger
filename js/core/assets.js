@@ -35,7 +35,7 @@ window.BBAssets = (function () {
       const resolved = resolve(clean);
       if (resolved !== clean) {
         const prefix = inner.startsWith('../') ? '../' : '';
-        return 'url("' + prefix + resolved + '")';
+        return 'url(' + prefix + resolved + ')';
       }
       return m;
     });
