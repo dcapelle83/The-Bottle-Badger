@@ -37,7 +37,7 @@ bbAddPlayerScenes('Trails and dig sites',[
 bbAddPlayerScenes('Brewery',[
  ['Main floor','brewery-main-floor.jpg'],['Upper floor','brewery-main-floor.jpg'],['Cellar','brewery-cellar.jpg'],['West storage','brewery-cellar-room-1.jpg'],['North storage','brewery-cellar-room-2.jpg'],['East storage','brewery-cellar-room-3.jpg'],['Rear yard','brewery-rear-yard.jpg'],['East hallway','brewery-east-connected-map.jpg'],['Bottle room','brewery-bottle-room.jpg'],['Barrel room','brewery-barrel-room.jpg'],['Collapsed storeroom','brewery-collapsed-storeroom.jpg']
 ].map(([name,bg],i)=>['brewery-'+i,'Brewery — '+name,bg,600,480,60]));
-const bbPlayerSceneDefaults={"barn":1.95,"barn-loft":1.7,"old-farm-shed":1.5,"wood-job-inside":1.7,"brewery-10":1.4,"brewery-8":1.2,"brewery-6":1.2,"brewery-5":1.4,"brewery-4":1.4,"brewery-3":1.4,"brewery-2":1.1,"brewery-1":1.1,"quarry-dig":1.2,"old-town-dump":1.6,"field":1.2,"rail":1.2,"river-dump":1.2,"privy-dig":1.7,"brewery-7":1,"river-trail":1,"brewery-privy":1};
+const bbPlayerSceneDefaults={"barn":1.95,"barn-loft":1.7,"old-farm-shed":1.5,"wood-job-inside":1.7,"brewery-10":1.4,"brewery-8":1.2,"brewery-6":1.2,"brewery-5":1.4,"brewery-4":1.4,"brewery-3":1.4,"brewery-2":1.1,"brewery-1":1.1,"quarry-dig":1.2,"old-town-dump":1.6,"field":1.2,"rail":1.2,"river-dump":1.2,"privy-dig":1.7,"brewery-7":1.4,"river-trail":1,"brewery-privy":1.2};
 function bbDefaultPlayerSceneScale(id){return bbPlayerSceneDefaults[id]||1}
 function bbScenePlayerScale(id){const v=Number(bbCal.scenes?.[id]?.scale);return Number.isFinite(v)&&v>0?v:bbDefaultPlayerSceneScale(id)}
 function bbCanvasPlayerScale(ctx){const id=ctx.canvas?.dataset?.bbPlayerScene;return id&&bbPlayerScenes[id]?bbScenePlayerScale(id):1}
