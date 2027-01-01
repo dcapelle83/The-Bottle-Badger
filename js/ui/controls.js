@@ -36,3 +36,84 @@ let bar=ensurePackBar(host);
 if(bar)fillFindIcons(bar.querySelector('.dig-finds'),bottles);
 }
 let riverDumpHoles={};
+
+// Unified control system shared by all exploration and digging scenes.
+window.BBControls = (function () {
+  const JOY_SIZE = 92;
+  const KNOB_SIZE = 36;
+  const KNOB_OFFSET = (JOY_SIZE - KNOB_SIZE) / 2 - 2;
+  const MAX_TRAVEL = 28;
+
+  function createJoystick(opts) {
+    const o = opts || {};
+    const joy = document.createElement('div');
+    joy.style.cssText =
+      'width:' + JOY_SIZE + 'px;height:' + JOY_SIZE + 'px;flex:none;border-radius:50%;' +
+      'background:#66533b;border:2px solid #b99a64;position:relative;touch-action:none;box-sizing:border-box';
+    const knob = document.createElement('div');
+    knob.style.cssText =
+      'position:absolute;width:' + KNOB_SIZE + 'px;height:' + KNOB_SIZE + 'px;' +
+      'left:' + KNOB_OFFSET + 'px;top:' + KNOB_OFFSET + 'px;border-radius:50%;' +
+      'background:#c8a36a;pointer-events:none';
+    joy.append(knob);
+    if (typeof dressJoy === 'function') dressJoy(joy, knob);
+
+    function handleMove(e) {
+      const r = joy.getBoundingClientRect();
+      const rawX = (e.clientX - r.left - r.width / 2) / MAX_TRAVEL;
+      const rawY = (e.clientY - r.top - r.height / 2) / MAX_TRAVEL;
+      const mag = Math.max(1, Math.hypot(rawX, rawY));
+      const nx = rawX / mag;
+      const ny = rawY / mag;
+      knob.style.transform = 'translate(' + (nx * MAX_TRAVEL) + 'px,' + (ny * MAX_TRAVEL) + 'px)';
+      if (o.onMove) o.onMove(nx, ny, e);
+    }
+
+    function handleEnd() {
+      knob.style.transform = 'none';
+      if (o.onEnd) o.onEnd();
+    }
+
+    joy.onpointerdown = e => { joy.setPointerCapture(e.pointerId); handleMove(e); };
+    joy.onpointermove = e => { if (joy.hasPointerCapture(e.pointerId)) handleMove(e); };
+    joy.onpointerup = joy.onpointercancel = joy.onlostpointercapture = handleEnd;
+
+    return { el: joy, knob, reset: () => { knob.style.transform = 'none'; } };
+  }
+
+  function applyIcon(btn, label, iconKey) {
+    btn.textContent = label;
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    const key = iconKey || (typeof bbIcons !== 'undefined' && bbIcons[String(label || '').toLowerCase()]);
+    if (key) {
+      btn.dataset.bbIcon = key;
+      btn.classList.add('bb-icon');
+      btn.style.setProperty('--bb-icon', 'url(../assets/ui/ui-' + key + '.png)');
+    }
+  }
+
+  function createActionButton(opts) {
+    const o = opts || {};
+    const b = document.createElement('button');
+    b.style.cssText = 'position:static;padding:10px';
+    applyIcon(b, o.label || '', o.icon || '');
+    if (o.onClick) b.onclick = o.onClick;
+    if (o.parent) o.parent.append(b);
+    return b;
+  }
+
+  function styleBar(bar) {
+    bar.style.cssText = 'display:flex;justify-content:center;align-items:center;gap:10px;padding:8px;flex-wrap:wrap';
+    return bar;
+  }
+
+  return {
+    JOY_SIZE,
+    KNOB_SIZE,
+    createJoystick,
+    createActionButton,
+    setButtonAction: applyIcon,
+    styleBar
+  };
+})();
