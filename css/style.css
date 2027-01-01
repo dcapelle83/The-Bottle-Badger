@@ -579,24 +579,24 @@ button[aria-pressed="true"].bb-icon {
   margin:8px 0 14px}
 .bb-audio-slider::-webkit-slider-runnable-track {
   height:18px;
-  background:url(../ui-slider-fill.png) left center/var(--bb-fill,0%) 100% no-repeat,url(../ui-slider-track.png) center/100% 100% no-repeat}
+  background:url(../assets/ui/ui-slider-fill.png) left center/var(--bb-fill,0%) 100% no-repeat,url(../assets/ui/ui-slider-track.png) center/100% 100% no-repeat}
 .bb-audio-slider::-webkit-slider-thumb {
   -webkit-appearance:none;
   width:30px;
   height:32px;
   margin-top:-7px;
-  background:url(../ui-slider-knob.png) center/contain no-repeat;
+  background:url(../assets/ui/ui-slider-knob.png) center/contain no-repeat;
   border:0}
 .bb-audio-slider::-moz-range-track {
   height:18px;
-  background:url(../ui-slider-track.png) center/100% 100% no-repeat}
+  background:url(../assets/ui/ui-slider-track.png) center/100% 100% no-repeat}
 .bb-audio-slider::-moz-range-progress {
   height:18px;
-  background:url(../ui-slider-fill.png) center/100% 100% no-repeat}
+  background:url(../assets/ui/ui-slider-fill.png) center/100% 100% no-repeat}
 .bb-audio-slider::-moz-range-thumb {
   width:30px;
   height:32px;
-  background:url(../ui-slider-knob.png) center/contain no-repeat;
+  background:url(../assets/ui/ui-slider-knob.png) center/contain no-repeat;
   border:0}
 #bb-map-toolbar {
   position:fixed;
