@@ -4,5 +4,6 @@
   "assets": {
     "directory": "."
   },
-  "preview_urls": true
+  "preview_urls": true,
+  "previews": {}
 }
