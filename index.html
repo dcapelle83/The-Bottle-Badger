@@ -6,16 +6,55 @@
   <title>Bottle Badger</title>
   <link rel="icon" href="assets/ui/Bottle-Badger-icon%20.webp">
   <link rel="stylesheet" href="css/style.css">
+  <meta name="bb-build" content="20270101-saves-ducks">
+  <script>
+  (function(){
+    var checking=false;
+    function check(){
+      if(checking||document.visibilityState==='hidden'||!/^https?:$/.test(location.protocol))return;
+      checking=true;
+      fetch(location.pathname,{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){
+        var m=t.match(/<meta name="bb-build" content="([^"]+)">/);
+        var current=document.querySelector('meta[name="bb-build"]');
+        if(m&&current&&m[1]!==current.content&&!document.getElementById('bb-update-notice')&&document.body){
+          var b=document.createElement('button');
+          b.id='bb-update-notice';b.type='button';b.textContent='New version available — tap to reload';
+          b.style.cssText='position:fixed;left:10px;right:10px;top:70px;z-index:99998;padding:12px;background:#38271a;color:#fff1d0;border:1px solid #e8cc91;border-radius:6px';
+          b.onclick=function(){location.reload();};
+          document.body.append(b);
+        }
+      }).catch(function(){}).then(function(){checking=false;});
+    }
+    document.addEventListener('visibilitychange',check);
+    window.addEventListener('pageshow',function(e){if(e.persisted)check();});
+    setInterval(check,120000);
+  })();
+  </script>
 </head>
 <body>
   <canvas></canvas><div id="hud">Loading Badger Creek…</div><div id="joy"><div id="knob"></div></div><button id="act">Load / Sell</button><div id="bb-startup" style="position:fixed;inset:0;z-index:99999;background:#24251c;color:#f4dfb5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box"><h2>Bottle Badger</h2><p id="bb-startup-message">Loading Badger Creek…</p><button id="bb-startup-retry" style="display:none;position:static;padding:12px" onclick="location.reload()">Retry loading</button></div>
+  <script>
+  (function(){
+    try{
+      var u=new URL(location.href);
+      if(u.searchParams.get('resetanims')==='1'){
+        try{localStorage.removeItem('bb-scene-anims-dev-v1');}catch(e){}
+        try{localStorage.removeItem('bb-scene-anims-overworld-ducks-once-v1');}catch(e){}
+        u.searchParams.delete('resetanims');
+        window.bbResettingAnims=true;
+        // Preserve ?dev=1 or ?dev=0; the next page load consumes that switch.
+        location.replace(u.pathname+u.search+u.hash);
+      }
+    }catch(e){}
+  })();
+  </script>
   <script src="js/core/assets.js"></script>
   <script src="js/core/anim.js?v=20270101-ducks-once"></script>
   <script src="js/data/scene-anims.js?v=20270101-ducks-once"></script>
-  <script src="js/core/scene-anims.js?v=20270101-ducks-once"></script>
+  <script src="js/core/scene-anims.js?v=20270101-saves-ducks"></script>
   <script src="js/core/startup.js"></script>
   <script src="js/data/collectibles.js"></script>
-  <script src="js/core/state.js"></script>
+  <script src="js/core/state.js?v=20270101-saves-ducks"></script>
   <script src="js/ui/hud.js"></script>
   <script src="js/scenes/stores.js"></script>
   <script src="js/core/scenes.js"></script>
@@ -35,12 +74,12 @@
   <script src="js/scenes/rail.js"></script>
   <script src="js/scenes/quarry.js"></script>
   <script src="js/scenes/river-trail.js"></script>
-  <script src="js/scenes/town-events.js"></script>
+  <script src="js/scenes/town-events.js?v=20270101-saves-ducks"></script>
   <script src="js/ui/collector.js"></script>
   <script src="js/core/save.js"></script>
-  <script src="js/ui/anim-placer.js?v=20270101-ducks-once"></script>
-  <script src="js/ui/dev-and-icons.js"></script>
-  <script src="js/core/bootstrap.js"></script>
+  <script src="js/ui/anim-placer.js?v=20270101-saves-ducks"></script>
+  <script src="js/ui/dev-and-icons.js?v=20270101-saves-ducks"></script>
+  <script src="js/core/bootstrap.js?v=20270101-saves-ducks"></script>
   <script src="js/core/audio.js"></script>
   <script src="js/data/scene-defaults.js"></script>
 </body>

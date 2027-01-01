@@ -13,6 +13,10 @@ window.BBSceneAnims = (function () {
   let selectedId = null;
 
   function loadDevOverrides() {
+    if (window.bbResettingAnims) {
+      if (devOverrides === null) devOverrides = {};
+      return devOverrides;
+    }
     if (devOverrides !== null) return devOverrides;
     try {
       const raw = localStorage.getItem(DEV_STORAGE_KEY);
@@ -25,51 +29,68 @@ window.BBSceneAnims = (function () {
     return devOverrides;
   }
 
-  // One-time correction for edits saved before the three overworld ducks were
-  // shipped as play-once sequences. Later Repeat choices remain the user's own.
-  function migrateOverworldDucks(ov) {
-    try {
-      if (localStorage.getItem(DUCK_MIGRATION_KEY) === '1') return;
-    } catch (e) { return; }
+  // Correct saved edits on every load, regardless of the old migration flag.
+  // The three shipped ducks loop only after an explicit change to Repeat.
+  const FIXED_DUCK_IDS = ['anim-myde51yi-02h', 'anim-myde97pn-au4', 'anim-mydeb918-6wm'];
+  function correctOverworldDucks(ov) {
+    if (!ov || !Array.isArray(ov.overworld)) return false;
     const shipped = getShipped('overworld');
-    if (Array.isArray(ov.overworld)) {
-      const ids = new Set(['anim-myde51yi-02h', 'anim-myde97pn-au4', 'anim-mydeb918-6wm']);
-      let changed = false;
-      const hadOldDefault = ov.overworld.some(i => i && i.id === 'ow-duck-lake-sequence');
-      let list = ov.overworld.filter(i => {
-        if (i && (i.id === 'anim-mydegd0w-zep' || i.id === 'ow-duck-lake-sequence')) {
-          changed = true;
-          return false;
-        }
-        return true;
-      });
-      if (hadOldDefault) {
-        const present = new Set(list.map(i => i && i.id));
-        list = shipped.filter(i => ids.has(i.id) && !present.has(i.id)).map(cloneItem).concat(list);
+    let changed = false;
+    const hadOldDefault = ov.overworld.some(i => i && i.id === 'ow-duck-lake-sequence');
+    let list = ov.overworld.filter(i => {
+      if (!i || typeof i !== 'object' || i.id === 'anim-mydegd0w-zep' || i.id === 'ow-duck-lake-sequence') {
+        changed = true;
+        return false;
       }
-      list = list.map(i => {
-        if (!i || !ids.has(i.id) || !i.sequence || !Array.isArray(i.sequence.steps) || !i.sequence.steps.length) return i;
-        const last = i.sequence.steps[i.sequence.steps.length - 1];
-        if (i.sequence.loop !== false && last && (last.anim === 'duck-land-water' || last.anim === 'duck-land-ground')) {
-          changed = true;
-          return { ...i, sequence: { ...i.sequence, loop: false } };
-        }
-        return i;
-      });
-      // Remove the overridden scene entirely when it now matches the shipped data.
-      if (changed) {
-        const migrated = list.map(cloneItem);
-        if (JSON.stringify(migrated) === JSON.stringify(shipped.map(cloneItem))) delete ov.overworld;
-        else ov.overworld = list;
-        try { localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(ov)); }
-        catch (e) { return; }
-      }
+      return true;
+    });
+    if (hadOldDefault) {
+      const present = new Set(list.map(i => i.id));
+      list = shipped.filter(i => FIXED_DUCK_IDS.includes(i.id) && !present.has(i.id)).map(cloneItem).concat(list);
     }
-    try { localStorage.setItem(DUCK_MIGRATION_KEY, '1'); } catch (e) {}
+    list = list.map(i => {
+      let fixed = FIXED_DUCK_IDS.includes(i.id);
+      if (!fixed && i.sequence && Array.isArray(i.sequence.steps)) {
+        // Also recognize the same original duck path saved under another id.
+        fixed = shipped.some(base => i.anim === base.anim && Number(i.x) === base.x && Number(i.y) === base.y &&
+          i.sequence.steps.length === base.sequence.steps.length &&
+          base.sequence.steps.every((st, k) => {
+            const step = i.sequence.steps[k];
+            return step && step.anim === st.anim && Number(step.x) === st.x && Number(step.y) === st.y;
+          }));
+      }
+      if (fixed && i.sequence && i.sequence.repeatChoice !== true && i.sequence.loop !== false) {
+        changed = true;
+        return { ...i, sequence: { ...i.sequence, loop: false } };
+      }
+      return i;
+    });
+    if (changed) {
+      if (JSON.stringify(list.map(cloneItem)) === JSON.stringify(shipped.map(cloneItem))) delete ov.overworld;
+      else ov.overworld = list;
+    }
+    return changed;
   }
 
-  function saveDevOverrides() {
+  function migrateOverworldDucks(ov) {
     try {
+      if (window.bbResettingAnims) return;
+      if (correctOverworldDucks(ov)) localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(ov));
+      localStorage.setItem(DUCK_MIGRATION_KEY, '1');
+    } catch (e) { /* corrected in-memory data is still used */ }
+  }
+
+  window.addEventListener('storage', e => {
+    if (e.key === DEV_STORAGE_KEY || e.key === null) {
+      devOverrides = null;
+      runtimeMap.clear();
+    }
+  });
+
+  function saveDevOverrides() {
+    if (window.bbResettingAnims) return;
+    try {
+      correctOverworldDucks(loadDevOverrides());
       localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(loadDevOverrides()));
     } catch (e) { /* ignore quota errors */ }
   }
@@ -122,6 +143,7 @@ window.BBSceneAnims = (function () {
     return {
       enabled: true,
       loop: seq.loop !== false,
+      ...(seq.repeatChoice === true ? { repeatChoice: true } : {}),
       delayMin: dMin,
       delayMax: dMax,
       steps: seq.steps.map(s => ({
@@ -211,7 +233,7 @@ window.BBSceneAnims = (function () {
   function seqSig(item) {
     if (!hasSeq(item)) return '';
     // Changing repetition or the wait between loops must not restart a landed duck.
-    const { loop, delayMin, delayMax, ...motion } = item.sequence;
+    const { loop, delayMin, delayMax, repeatChoice, ...motion } = item.sequence;
     return JSON.stringify(motion) + '|' + item.x + '|' + item.y + '|' + item.anim;
   }
 
@@ -833,6 +855,9 @@ window.BBSceneAnims = (function () {
     runtimeMap.clear();
     return { scenes: Object.keys(parsed).length, instances: count };
   }
+
+  // Clean stale animation overrides even when the current save is a normal slot.
+  try { loadDevOverrides(); } catch (e) { /* shipped defaults remain available */ }
 
   return {
     DEV_STORAGE_KEY,

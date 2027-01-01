@@ -639,7 +639,7 @@ window.BBAnimPlacer = (function () {
       // Toggle the placement whose button was drawn, and persist the explicit value.
       const cur = BBSceneAnims.getSceneList(sid).find(i => i.id === sel.id);
       if (cur && cur.sequence) {
-        BBSceneAnims.update(sid, cur.id, { sequence: { ...cur.sequence, loop: !cur.sequence.loop } });
+        BBSceneAnims.update(sid, cur.id, { sequence: { ...cur.sequence, loop: !cur.sequence.loop, repeatChoice: true } });
       }
       renderDrawer();
     }, seq.loop));

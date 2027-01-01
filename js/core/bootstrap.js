@@ -6,7 +6,48 @@ function repairCollectible(item){if(!item||!['IMG_8513.png','IMG_8514.png','IMG_
 function repairTree(o){if(!o||typeof o!=='object')return;if(o.image)repairCollectible(o);for(let v of Object.values(o))if(v&&typeof v==='object')repairTree(v)}
 for(let o of [bottles,storage,shelves,windowItems,wallItems,catalog,antiqueStock,churchState,railState,riverState,quarryState,privySites])repairTree(o);catalog=Object.fromEntries(Object.values(catalog).map(item=>[item.id,item]));let freshGame=false;try{freshGame=!localStorage.getItem(activeSaveKey)&&!saveBlocked;localStorage.removeItem(activeNewGameKey)}catch(e){}if(freshGame)seedGrandpa();if(developerMode&&freshGame){cash=1000;fuel=100;gear=true;flashlight=true;lightCharge=100;lightOn=true;spareCells=5;bag=26;ropeOwned=true;trowelOwned=true;gloves=true;riverFlooded=false;if(story)story.permission=true;fieldWork.done=true;}collectorRecord.zoneVersion=1;if(freshGame)save();collectorReady=true;titleScreen(freshGame);
 function panelButton(box,label,fn){let b=document.createElement('button');b.className='bb-menu-button';b.textContent=label;b.onclick=fn;box.append(b);return b}
-function switchBetaSlot(slot){if(slot===activeSaveSlot)return;if(!confirm('Switch to '+(slot==='dev'?'Developer save':'normal slot '+slot)+'?'))return;try{if(!saveBlocked){backupSave(activeSaveKey,true);if(!save())throw Error('Save failed')}localStorage.setItem('badger-active-slot',String(slot));location.reload()}catch(e){alert(e.message)}}function recoveryPanel(){let box=mapPanel('Recover a save');for(let slot of [1,2,3,...(BETA_TOOLS?['dev']:[])]){let key=saveKeyFor(slot);for(let i=1;i<=3;i++){let raw=localStorage.getItem(key+'-backup-'+i);if(!validSave(raw))continue;let a=JSON.parse(raw);panelButton(box,'Slot '+slot+' backup '+i+' · Day '+a.day+' · '+money(a.cash),()=>{if(!confirm('Restore this backup?'))return;try{let current=localStorage.getItem(key);if(current)localStorage.setItem(key+'-before-restore',current);localStorage.setItem(key,raw);localStorage.setItem('badger-active-slot',String(slot));location.reload()}catch(e){alert(e.message)}})}}}
+function bbActivateSlot(slot){
+ if(slot!=='dev'&&!bbIsNormalSlot(slot))throw Error('Unknown save slot');
+ if(bbIsNormalSlot(activeSaveSlot))localStorage.setItem('badger-previous-normal-slot',String(activeSaveSlot));
+ localStorage.setItem('badger-active-slot',String(slot));
+ location.replace(bbCleanGameUrl());
+}
+function switchBetaSlot(slot,skipSave=false){
+ if(slot===activeSaveSlot)return;
+ try{
+  if(!skipSave&&!saveBlocked){
+   backupSave(activeSaveKey,true);
+   if(!save())throw Error('Current game could not be saved');
+  }
+  bbActivateSlot(slot);
+ }catch(e){
+  const box=mapPanel('Unable to switch saves');
+  const p=document.createElement('p');
+  p.textContent=e.message+'. Your stored saves have not been deleted.';
+  box.append(p);
+  panelButton(box,'Switch without saving latest changes',()=>{try{bbActivateSlot(slot);}catch(err){p.textContent=err.message;}});
+ }
+}
+function bbSaveSlotsPanel(){
+ const box=mapPanel('Save slots');
+ const info=document.createElement('p');
+ info.textContent=developerMode?'You are in Developer mode. Choose a normal save to leave it. The developer save will be kept separately.':'Current game: Slot '+activeSaveSlot+'.';
+ box.append(info);
+ for(const slot of [1,2,3]){
+  const raw=localStorage.getItem(saveKeyFor(slot)),exists=!!raw;
+  let detail='';
+  if(exists){try{const a=JSON.parse(raw);if(typeof a.day==='number')detail=' · Day '+a.day;}catch(e){}}
+  const label='Slot '+slot+' — '+(slot===activeSaveSlot?'Current game':exists?'Continue game':'New game')+detail;
+  panelButton(box,label,()=>{
+   if(slot===activeSaveSlot)return;
+   if(exists){switchBetaSlot(slot);return;}
+   const confirmBox=mapPanel('Start Slot '+slot);
+   const p=document.createElement('p');p.textContent='Slot '+slot+' is empty. Start a new game in this slot?';confirmBox.append(p);
+   panelButton(confirmBox,'Start new game in Slot '+slot,()=>switchBetaSlot(slot));
+  });
+ }
+ if(!developerMode&&BETA_TOOLS)panelButton(box,'Developer Start',()=>switchBetaSlot('dev'));
+}function recoveryPanel(){let box=mapPanel('Recover a save');for(let slot of [1,2,3,...(BETA_TOOLS?['dev']:[])]){let key=saveKeyFor(slot);for(let i=1;i<=3;i++){let raw=localStorage.getItem(key+'-backup-'+i);if(!validSave(raw))continue;let a=JSON.parse(raw);panelButton(box,'Slot '+slot+' backup '+i+' · Day '+a.day+' · '+money(a.cash),()=>{if(!confirm('Restore this backup?'))return;try{let current=localStorage.getItem(key);if(current)localStorage.setItem(key+'-before-restore',current);localStorage.setItem(key,raw);localStorage.setItem('badger-active-slot',String(slot));location.replace(bbCleanGameUrl())}catch(e){alert(e.message)}})}}}
 
 mapIcon('Main menu','Bottle-Badger-icon%20.webp',()=>{save();titleScreen()});mapIcon('Wallet','ui-wallet.png',()=>{let old=document.getElementById('bb-wallet-pop');if(old){old.remove();return}let pop=document.createElement('div');pop.id='bb-wallet-pop';pop.style.cssText='position:fixed;top:58px;right:8px;width:min(260px,calc(100vw - 16px));z-index:35;color:#fff1d0;text-shadow:0 1px 3px #000;pointer-events:none';let row=hud.querySelector('.bb-money');if(row)pop.append(row.cloneNode(true));document.body.append(pop);function dismiss(e){if(!pop.isConnected||!e.target.closest('[aria-label="Wallet"]')){pop.remove();document.removeEventListener('pointerdown',dismiss,true)}}document.addEventListener('pointerdown',dismiss,true)});for(let b of [ib,keyBtn,zoomBtn,lightBtnMap])mapToolbar.append(b);
 
