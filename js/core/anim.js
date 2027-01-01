@@ -294,6 +294,23 @@ window.BBAnim = (function () {
     mode: 'once-hold'
   });
 
+
+  // Bushwhacking / brush clearing animation (8 transparent WebP frames from player pack)
+  register('bushwhack', {
+    frames: [
+      'assets/player/rail-prune-1.webp',
+      'assets/player/rail-prune-2.webp',
+      'assets/player/rail-prune-3.webp',
+      'assets/player/rail-prune-4.webp',
+      'assets/player/rail-prune-5.webp',
+      'assets/player/rail-prune-6.webp',
+      'assets/player/rail-prune-7.webp',
+      'assets/player/rail-prune-8.webp'
+    ],
+    fps: 10,
+    mode: 'once-hold'
+  });
+
   // Subtle ambient duck flock helper for river/water scenes (ticks inside the scene's existing RAF loop)
   function createAmbientDucks(opts) {
     const o = opts || {};
