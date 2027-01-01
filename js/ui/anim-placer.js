@@ -635,7 +635,14 @@ window.BBAnimPlacer = (function () {
     // Loop settings
     const loopRow = document.createElement('div');
     loopRow.className = 'bb-ap-actions';
-    loopRow.append(makeBtn(seq.loop ? 'Repeat: LOOP' : 'Repeat: PLAY ONCE', () => { setSeq(sid, sel, { loop: !seq.loop }); renderDrawer(); }, seq.loop));
+    loopRow.append(makeBtn(seq.loop ? 'Repeat: LOOP' : 'Repeat: PLAY ONCE', () => {
+      // Toggle the placement whose button was drawn, and persist the explicit value.
+      const cur = BBSceneAnims.getSceneList(sid).find(i => i.id === sel.id);
+      if (cur && cur.sequence) {
+        BBSceneAnims.update(sid, cur.id, { sequence: { ...cur.sequence, loop: !cur.sequence.loop } });
+      }
+      renderDrawer();
+    }, seq.loop));
     drawerBodyEl.append(loopRow);
     if (seq.loop) {
       const dg = document.createElement('div');
@@ -812,9 +819,11 @@ window.BBAnimPlacer = (function () {
       const nudge = (dx, dy) => {
         const cur = getSelectedItem();
         if (!cur) return;
+        const sequenced = !!(cur.sequence && cur.sequence.enabled);
+        const lo = sequenced ? -0.5 : 0, hi = sequenced ? 1.5 : 1;
         BBSceneAnims.update(sid, cur.id, {
-          x: Number(Math.max(0, Math.min(1, cur.x + dx)).toFixed(4)),
-          y: Number(Math.max(0, Math.min(1, cur.y + dy)).toFixed(4))
+          x: Number(Math.max(lo, Math.min(hi, cur.x + dx)).toFixed(4)),
+          y: Number(Math.max(lo, Math.min(hi, cur.y + dy)).toFixed(4))
         });
         syncLiveReadouts();
       };
@@ -1058,21 +1067,44 @@ window.BBAnimPlacer = (function () {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });
 
+      const resetConfirm = document.createElement('div');
+      resetConfirm.className = 'bb-ap-actions';
+      resetConfirm.dataset.apResetConfirm = '1';
+
+      function askReset(message, apply) {
+        resetConfirm.innerHTML = '';
+        const note = document.createElement('div');
+        note.className = 'bb-ap-note';
+        note.textContent = message;
+        const yes = makeBtn('Confirm reset', () => {
+          apply();
+          pointers.clear();
+          dragMode = null;
+          pinchState = null;
+          placeMode = false;
+          seqStepIdx = 0;
+          BBSceneAnims.setSelectedStep(-1);
+          updateTopButtons();
+          renderDrawer();
+        });
+        yes.classList.add('bb-ap-btn-danger');
+        const cancel = makeBtn('Cancel', () => { resetConfirm.innerHTML = ''; });
+        resetConfirm.append(note, yes, cancel);
+        resetConfirm.scrollIntoView?.({ block: 'nearest' });
+      }
+
+      // Inline confirmation also works in mobile in-app browsers that block confirm().
       const resetSceneBtn = makeBtn('Reset Scene', () => {
-        if (!confirm('Reset animations in "' + sid + '" back to shipped defaults?')) return;
-        BBSceneAnims.resetScene(sid);
-        renderDrawer();
+        askReset('Reset animations in "' + sid + '" back to shipped defaults?', () => BBSceneAnims.resetScene(sid));
       });
 
       const resetAllBtn = makeBtn('Reset All', () => {
-        if (!confirm('Clear ALL dev animation edits and revert to js/data/scene-anims.js?')) return;
-        BBSceneAnims.resetAll();
-        renderDrawer();
+        askReset('Clear ALL dev animation edits and revert to js/data/scene-anims.js?', () => BBSceneAnims.resetAll());
       });
       resetAllBtn.classList.add('bb-ap-btn-danger');
 
       actRow.append(copyBtn, dlBtn, resetSceneBtn, resetAllBtn);
-      drawerBodyEl.append(actRow);
+      drawerBodyEl.append(actRow, resetConfirm);
 
       const ta = document.createElement('textarea');
       ta.className = 'bb-ap-code';

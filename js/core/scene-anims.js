@@ -3,6 +3,7 @@
 // developer-mode edits persisted in localStorage under 'bb-scene-anims-dev-v1'.
 window.BBSceneAnims = (function () {
   const DEV_STORAGE_KEY = 'bb-scene-anims-dev-v1';
+  const DUCK_MIGRATION_KEY = 'bb-scene-anims-overworld-ducks-once-v1';
   let devOverrides = null;
   const runtimeMap = new Map(); // key: sceneId + ':' + itemId -> { inst, sig, pathT }
   let activeScene = null; // { id, label, w, h, canvas, matrix, hasLayers, ts }
@@ -16,11 +17,55 @@ window.BBSceneAnims = (function () {
     try {
       const raw = localStorage.getItem(DEV_STORAGE_KEY);
       devOverrides = raw ? JSON.parse(raw) : {};
-      if (!devOverrides || typeof devOverrides !== 'object') devOverrides = {};
+      if (!devOverrides || typeof devOverrides !== 'object' || Array.isArray(devOverrides)) devOverrides = {};
     } catch (e) {
       devOverrides = {};
     }
+    migrateOverworldDucks(devOverrides);
     return devOverrides;
+  }
+
+  // One-time correction for edits saved before the three overworld ducks were
+  // shipped as play-once sequences. Later Repeat choices remain the user's own.
+  function migrateOverworldDucks(ov) {
+    try {
+      if (localStorage.getItem(DUCK_MIGRATION_KEY) === '1') return;
+    } catch (e) { return; }
+    const shipped = getShipped('overworld');
+    if (Array.isArray(ov.overworld)) {
+      const ids = new Set(['anim-myde51yi-02h', 'anim-myde97pn-au4', 'anim-mydeb918-6wm']);
+      let changed = false;
+      const hadOldDefault = ov.overworld.some(i => i && i.id === 'ow-duck-lake-sequence');
+      let list = ov.overworld.filter(i => {
+        if (i && (i.id === 'anim-mydegd0w-zep' || i.id === 'ow-duck-lake-sequence')) {
+          changed = true;
+          return false;
+        }
+        return true;
+      });
+      if (hadOldDefault) {
+        const present = new Set(list.map(i => i && i.id));
+        list = shipped.filter(i => ids.has(i.id) && !present.has(i.id)).map(cloneItem).concat(list);
+      }
+      list = list.map(i => {
+        if (!i || !ids.has(i.id) || !i.sequence || !Array.isArray(i.sequence.steps) || !i.sequence.steps.length) return i;
+        const last = i.sequence.steps[i.sequence.steps.length - 1];
+        if (i.sequence.loop !== false && last && (last.anim === 'duck-land-water' || last.anim === 'duck-land-ground')) {
+          changed = true;
+          return { ...i, sequence: { ...i.sequence, loop: false } };
+        }
+        return i;
+      });
+      // Remove the overridden scene entirely when it now matches the shipped data.
+      if (changed) {
+        const migrated = list.map(cloneItem);
+        if (JSON.stringify(migrated) === JSON.stringify(shipped.map(cloneItem))) delete ov.overworld;
+        else ov.overworld = list;
+        try { localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(ov)); }
+        catch (e) { return; }
+      }
+    }
+    try { localStorage.setItem(DUCK_MIGRATION_KEY, '1'); } catch (e) {}
   }
 
   function saveDevOverrides() {
@@ -164,7 +209,10 @@ window.BBSceneAnims = (function () {
   let selectedStep = -1; // -1 = start pin, otherwise step index (placer only)
 
   function seqSig(item) {
-    return hasSeq(item) ? JSON.stringify(item.sequence) + '|' + item.x + '|' + item.y + '|' + item.anim : '';
+    if (!hasSeq(item)) return '';
+    // Changing repetition or the wait between loops must not restart a landed duck.
+    const { loop, delayMin, delayMax, ...motion } = item.sequence;
+    return JSON.stringify(motion) + '|' + item.x + '|' + item.y + '|' + item.anim;
   }
 
   function randDelay(seq) {
@@ -184,10 +232,31 @@ window.BBSceneAnims = (function () {
   function ensureSeq(rec, item) {
     const sig = seqSig(item);
     if (!rec.seq || rec.seq.sig !== sig) {
-      rec.seq = { sig, step: 0, t: 0, phase: 'step', delay: 0, flip: !!item.flipX };
+      rec.seq = { sig, step: 0, t: 0, phase: 'step', delay: 0, flip: !!item.flipX, loop: !!item.sequence.loop };
       enterStep(rec, item, 0);
     }
-    return rec.seq;
+    const s = rec.seq;
+    const looping = !!item.sequence.loop;
+    if (s.loop !== looping) {
+      s.loop = looping;
+      if (!looping && s.phase === 'delay') {
+        const n = item.sequence.steps.length;
+        enterStep(rec, item, n - 1);
+        s.phase = 'done';
+      } else if (looping && s.phase === 'done') {
+        s.flip = !!item.flipX;
+        enterStep(rec, item, 0);
+      }
+    }
+    return s;
+  }
+
+  function finishSequence(rec, item) {
+    const s = rec.seq;
+    const n = item.sequence.steps.length;
+    if (s.step !== n - 1) enterStep(rec, item, n - 1);
+    s.phase = 'done';
+    s.t = 0;
   }
 
   function advanceSeq(rec, item, dt) {
@@ -203,7 +272,7 @@ window.BBSceneAnims = (function () {
     let guard = 0;
     while (guard++ < 64) {
       const step = seq.steps[s.step];
-      if (!step) { s.phase = 'done'; return; }
+      if (!step) { finishSequence(rec, item); return; }
       const len = s.phase === 'step' ? step.duration : step.hold;
       if (s.t < len) return;
       s.t -= len;
@@ -216,8 +285,7 @@ window.BBSceneAnims = (function () {
         if (s.delay <= 0) { s.flip = !!item.flipX; enterStep(rec, item, 0); }
         return;
       }
-      s.phase = 'done';
-      s.t = 0;
+      finishSequence(rec, item);
       return;
     }
   }
@@ -226,7 +294,7 @@ window.BBSceneAnims = (function () {
     const seq = item.sequence;
     const s = ensureSeq(rec, item);
     const n = seq.steps.length;
-    const i = Math.min(s.step, n - 1);
+    const i = s.phase === 'done' ? n - 1 : Math.min(s.step, n - 1);
     const step = seq.steps[i];
     const prev = i === 0 ? { x: item.x, y: item.y } : { x: seq.steps[i - 1].x, y: seq.steps[i - 1].y };
     let u = 1;
@@ -705,6 +773,9 @@ window.BBSceneAnims = (function () {
   }
 
   function resetScene(sceneId) {
+    loadDevOverrides();
+    globalPaused = false;
+    selectedStep = -1;
     const ov = loadDevOverrides();
     delete ov[sceneId];
     saveDevOverrides();
@@ -714,6 +785,9 @@ window.BBSceneAnims = (function () {
   }
 
   function resetAll() {
+    loadDevOverrides();
+    globalPaused = false;
+    selectedStep = -1;
     devOverrides = {};
     try { localStorage.removeItem(DEV_STORAGE_KEY); } catch (e) {}
     runtimeMap.clear();
