@@ -1,0 +1,9 @@
+.git
+.github
+unused-assets
+tests
+docs
+node_modules
+wrangler.jsonc
+.assetsignore
+*.md
