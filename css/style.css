@@ -999,3 +999,21 @@ body.joy-right .bb-control-bar {
   .bb-ap-drawer { max-height: 38dvh; }
   .bb-ap-topbar { padding: 4px 6px; }
 }
+/* Placer: dock panel to top, off-screen arrow */
+.bb-ap-drawer.is-dock-top { bottom: auto; top: 96px; }
+#bb-anim-placer-arrow {
+  position: fixed;
+  z-index: 1590;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(124, 91, 40, 0.95);
+  border: 2px solid #ffd77a;
+  color: #fff6dc;
+  font-size: 18px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  cursor: pointer;
+}

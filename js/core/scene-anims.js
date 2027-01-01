@@ -509,6 +509,82 @@ window.BBSceneAnims = (function () {
     ctx.restore();
   }
 
+  // ---- Placer camera panning ------------------------------------------
+  // While the Animation Placer is open it can override a scene's camera center
+  // (scene coordinates). Scenes call viewOverride() right after computing their
+  // normal camera; when the placer closes the override is cleared and the
+  // normal player-following camera returns.
+  let viewPan = null; // { sceneId, x, y }
+
+  function viewOverride(sceneId, cx, cy, minX, maxX, minY, maxY) {
+    if (!viewPan || viewPan.sceneId !== sceneId) return { x: cx, y: cy };
+    const cl = (v, lo, hi) => (hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+    return { x: cl(viewPan.x, minX, maxX), y: cl(viewPan.y, minY, maxY) };
+  }
+
+  function sceneFromBuffer(bx, by) {
+    let sx = bx, sy = by;
+    if (activeScene && activeScene.matrix && typeof activeScene.matrix.inverse === 'function') {
+      try { const pt = activeScene.matrix.inverse().transformPoint(new DOMPoint(bx, by)); sx = pt.x; sy = pt.y; } catch (e) {}
+    }
+    return { x: sx, y: sy };
+  }
+
+  function getViewCenter() {
+    if (!activeScene || !activeScene.canvas) return null;
+    const cv = activeScene.canvas;
+    const s = sceneFromBuffer(cv.width / 2, cv.height / 2);
+    return { x: s.x, y: s.y, nx: s.x / activeScene.w, ny: s.y / activeScene.h };
+  }
+
+  function clientDeltaToScene(dx, dy) {
+    if (!activeScene || !activeScene.canvas) return { x: 0, y: 0 };
+    const cv = activeScene.canvas;
+    const rect = getCanvasContentRect(cv);
+    const kx = cv.width / (rect.width || 1), ky = cv.height / (rect.height || 1);
+    const a0 = sceneFromBuffer(cv.width / 2, cv.height / 2);
+    const a1 = sceneFromBuffer(cv.width / 2 + dx * kx, cv.height / 2 + dy * ky);
+    return { x: a1.x - a0.x, y: a1.y - a0.y };
+  }
+
+  function panViewBy(dxScene, dyScene) {
+    if (!activeScene) return;
+    const c = getViewCenter();
+    if (!c) return;
+    if (!viewPan || viewPan.sceneId !== activeScene.id) viewPan = { sceneId: activeScene.id, x: c.x, y: c.y };
+    viewPan.x -= dxScene;
+    viewPan.y -= dyScene;
+  }
+
+  function panViewTo(sceneX, sceneY) {
+    if (!activeScene) return;
+    viewPan = { sceneId: activeScene.id, x: sceneX, y: sceneY };
+  }
+
+  function resetView() { viewPan = null; }
+  function isViewPanned() { return !!viewPan; }
+
+  function getSelectedScenePoint(preferPin) {
+    if (!activeScene) return null;
+    const list = getSceneList(activeScene.id);
+    const item = list.find(i => i.id === selectedId);
+    if (!item) return null;
+    const w = activeScene.w, h = activeScene.h;
+    if (preferPin && hasSeq(item)) {
+      if (selectedStep < 0) return { x: item.x * w, y: item.y * h, kind: 'start' };
+      const st = item.sequence.steps[selectedStep];
+      if (st) return { x: st.x * w, y: st.y * h, kind: 'step' };
+    }
+    if (hasSeq(item)) return { x: item.x * w, y: item.y * h, kind: 'item' };
+    const rec = runtimeMap.get(activeScene.id + ':' + item.id);
+    const pos = rec ? computePosition(item, rec, w, h) : { nx: item.x, ny: item.y };
+    return { x: pos.nx * w, y: pos.ny * h, kind: 'item' };
+  }
+
+  function sceneToClient(sx, sy) {
+    return normToClient(sx / (activeScene ? activeScene.w : 1), sy / (activeScene ? activeScene.h : 1));
+  }
+
   function draw(sceneId, layer, ctx, dt, meta) {
     if (!sceneId || !ctx || !meta) return;
     const _cv = meta.canvas || ctx.canvas;
@@ -692,6 +768,15 @@ window.BBSceneAnims = (function () {
     getActiveScene() { return activeScene; },
     clientToNorm,
     normToClient,
+    viewOverride,
+    getViewCenter,
+    clientDeltaToScene,
+    panViewBy,
+    panViewTo,
+    resetView,
+    isViewPanned,
+    getSelectedScenePoint,
+    sceneToClient,
     hitTest,
     add,
     update,

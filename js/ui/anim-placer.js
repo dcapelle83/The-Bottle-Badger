@@ -34,7 +34,9 @@ window.BBAnimPlacer = (function () {
 
   // Pointer interaction state (drag / pinch / wheel)
   const pointers = new Map();
-  let dragMode = null; // null | { type: 'item' | 'path-end', id }
+  let dragMode = null; // null | { type: 'item' | 'path-end' | 'seq-pin' | 'pan' | 'pending-place', id }
+  let arrowEl = null;
+  let dockTop = false;
   let pinchState = null; // { id, startDist, origScale }
 
   const SCENE_JUMPS = [
@@ -179,7 +181,9 @@ window.BBAnimPlacer = (function () {
       renderDrawer();
       return;
     }
-    if (placeMode) {
+    // Empty area: pan the camera (a tap in Place mode still places on release).
+    dragMode = { type: placeMode ? 'pending-place' : 'pan', id: null, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
+    if (false) {
       const norm = BBSceneAnims.clientToNorm(e.clientX, e.clientY);
       if (norm) {
         const current = getSelectedItem();
@@ -205,6 +209,17 @@ window.BBAnimPlacer = (function () {
       const nextScale = Math.max(0.15, Math.min(6, pinchState.origScale * (dist / pinchState.startDist)));
       BBSceneAnims.update(sid, pinchState.id, { scale: Number(nextScale.toFixed(2)) });
       syncLiveReadouts();
+      return;
+    }
+
+    if (dragMode && (dragMode.type === 'pan' || dragMode.type === 'pending-place')) {
+      if (!dragMode.moved && Math.hypot(e.clientX - dragMode.sx, e.clientY - dragMode.sy) > 6) dragMode.moved = true;
+      if (dragMode.moved) {
+        const d = BBSceneAnims.clientDeltaToScene(e.clientX - dragMode.lx, e.clientY - dragMode.ly);
+        BBSceneAnims.panViewBy(d.x, d.y);
+      }
+      dragMode.lx = e.clientX;
+      dragMode.ly = e.clientY;
       return;
     }
 
@@ -260,6 +275,17 @@ window.BBAnimPlacer = (function () {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinchState = null;
     if (pointers.size === 0) {
+      if (dragMode && dragMode.type === 'pending-place' && !dragMode.moved) {
+        const sid = getCurrentSceneId();
+        const norm = BBSceneAnims.clientToNorm(dragMode.sx, dragMode.sy);
+        if (norm) {
+          const current = getSelectedItem();
+          const animName = current ? current.anim : (BBAnim.list()[0] || 'duck-fly');
+          BBSceneAnims.add(sid, { anim: animName, x: norm.x, y: norm.y, scale: current ? current.scale : 1 });
+        }
+        placeMode = false;
+        updateTopButtons();
+      }
       dragMode = null;
       renderDrawer();
     }
@@ -489,6 +515,9 @@ window.BBAnimPlacer = (function () {
       renderDrawer();
     });
     top.append(playBtn, status, offBtn);
+    const bringPin = makeBtn('Bring pin here', () => bringSelectedHere(true));
+    const gotoPin = makeBtn('Go to pin', () => goToSelected(true));
+    top.append(bringPin, gotoPin);
     drawerBodyEl.append(top);
 
     const hint = document.createElement('div');
@@ -620,6 +649,67 @@ window.BBAnimPlacer = (function () {
       drawerBodyEl.append(dn);
     }
     updateSeqStatus();
+  }
+
+  function bringSelectedHere(pin) {
+    const sc = getScene();
+    const sel = getSelectedItem();
+    if (!sc || !sel) return;
+    const c = BBSceneAnims.getViewCenter();
+    if (!c) return;
+    const nx = Number(c.nx.toFixed(4)), ny = Number(c.ny.toFixed(4));
+    const sid = sc.id;
+    if (pin && sel.sequence && sel.sequence.enabled) {
+      const k = BBSceneAnims.getSelectedStep();
+      if (k < 0) {
+        BBSceneAnims.update(sid, sel.id, { x: nx, y: ny });
+      } else {
+        const steps = sel.sequence.steps.map((s, j) => j === k ? { ...s, x: nx, y: ny } : s);
+        BBSceneAnims.update(sid, sel.id, { sequence: { ...sel.sequence, steps } });
+      }
+    } else {
+      const dx = nx - sel.x, dy = ny - sel.y;
+      const patch = { x: nx, y: ny };
+      if (sel.sequence && sel.sequence.enabled) {
+        patch.sequence = { ...sel.sequence, steps: sel.sequence.steps.map(s => ({ ...s, x: Number((s.x + dx).toFixed(4)), y: Number((s.y + dy).toFixed(4)) })) };
+      }
+      if (sel.path && sel.path.enabled) {
+        patch.path = { ...sel.path, endX: Number((sel.path.endX + dx).toFixed(4)), endY: Number((sel.path.endY + dy).toFixed(4)) };
+      }
+      BBSceneAnims.update(sid, sel.id, patch);
+    }
+    renderDrawer();
+  }
+
+  function goToSelected(pin) {
+    const pt = BBSceneAnims.getSelectedScenePoint(!!pin);
+    if (!pt) return;
+    BBSceneAnims.panViewTo(pt.x, pt.y);
+    updateArrow();
+  }
+
+  function updateArrow() {
+    if (!arrowEl || !openState) return;
+    const sc = getScene();
+    const pt = sc ? BBSceneAnims.getSelectedScenePoint(activeTab === 'seq') : null;
+    const cp = pt ? BBSceneAnims.sceneToClient(pt.x, pt.y) : null;
+    if (!sc || !cp || !sc.canvas) { arrowEl.style.display = 'none'; return; }
+    const r = sc.canvas.getBoundingClientRect();
+    const m = 26;
+    const inside = cp.x >= r.left + 8 && cp.x <= r.right - 8 && cp.y >= r.top + 8 && cp.y <= r.bottom - 8;
+    if (inside) { arrowEl.style.display = 'none'; return; }
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = cp.x - cx, dy = cp.y - cy;
+    const topLimit = r.top + 110, botLimit = r.bottom - (drawerEl && !collapsed ? drawerEl.getBoundingClientRect().height + 30 : 30);
+    const halfW = Math.max(20, r.width / 2 - m), halfH = Math.max(20, r.height / 2 - m);
+    const scale = Math.min(halfW / Math.max(1e-3, Math.abs(dx)), halfH / Math.max(1e-3, Math.abs(dy)));
+    let ax = cx + dx * scale, ay = cy + dy * scale;
+    ay = Math.max(topLimit, Math.min(botLimit, ay));
+    ax = Math.max(r.left + m, Math.min(r.right - m, ax));
+    arrowEl.style.display = 'flex';
+    arrowEl.style.left = (ax - 18) + 'px';
+    arrowEl.style.top = (ay - 18) + 'px';
+    arrowEl.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
   }
 
   function renderDrawer() {
@@ -773,6 +863,11 @@ window.BBAnimPlacer = (function () {
       delBtn.classList.add('bb-ap-btn-danger');
 
       actRow.append(flipBtn, layerBtn, pauseBtn, dupBtn, delBtn);
+      const bringBtn = makeBtn('Bring here', () => bringSelectedHere(false));
+      bringBtn.title = 'Move the selected placement to the center of the current view';
+      const gotoBtn = makeBtn('Go to', () => goToSelected(false));
+      gotoBtn.title = 'Pan the view to the selected placement';
+      actRow.append(bringBtn, gotoBtn);
       drawerBodyEl.append(actRow);
     } else if (activeTab === 'path') {
       if (!sel) {
@@ -1039,6 +1134,14 @@ window.BBAnimPlacer = (function () {
     collapsed = false;
     activeSceneId = '';
 
+    BBSceneAnims.resetView();
+    arrowEl = document.createElement('div');
+    arrowEl.id = 'bb-anim-placer-arrow';
+    arrowEl.textContent = '➤';
+    arrowEl.title = 'Selected animation is off-screen';
+    arrowEl.onclick = () => goToSelected(activeTab === 'seq');
+    document.body.append(arrowEl);
+
     overlayEl = document.createElement('div');
     overlayEl.id = 'bb-anim-placer-overlay';
     overlayEl.addEventListener('pointerdown', handlePointerDown);
@@ -1083,6 +1186,14 @@ window.BBAnimPlacer = (function () {
       updateTopButtons();
     });
 
+    const recenterBtn = makeBtn('Recenter on player', () => { BBSceneAnims.resetView(); });
+    recenterBtn.setAttribute('aria-label', 'Recenter on player');
+    const dockBtn = makeBtn('Dock top', () => {
+      dockTop = !dockTop;
+      dockBtn.textContent = dockTop ? 'Dock bottom' : 'Dock top';
+      applyDock();
+    });
+
     collapseBtnEl = makeBtn('▾ Hide', () => {
       collapsed = !collapsed;
       updateTopButtons();
@@ -1092,7 +1203,7 @@ window.BBAnimPlacer = (function () {
     closeBtn.classList.add('bb-ap-btn-danger');
     closeBtn.setAttribute('aria-label', 'Close Animation Placer');
 
-    topBar.append(sceneBadgeEl, jumpSel, placeBtnEl, globalPauseBtnEl, collapseBtnEl, closeBtn);
+    topBar.append(sceneBadgeEl, jumpSel, placeBtnEl, globalPauseBtnEl, recenterBtn, dockBtn, collapseBtnEl, closeBtn);
     rootEl.append(topBar);
 
     drawerEl = document.createElement('div');
@@ -1115,6 +1226,7 @@ window.BBAnimPlacer = (function () {
 
     drawerEl.append(tabs, drawerBodyEl);
     rootEl.append(drawerEl);
+    applyDock();
     document.body.append(rootEl);
 
     updateTopButtons();
@@ -1126,12 +1238,21 @@ window.BBAnimPlacer = (function () {
       syncActiveScene();
       positionOverlay();
       updateSeqStatus();
+      updateArrow();
     }, 180);
+  }
+
+  function applyDock() {
+    if (!drawerEl) return;
+    drawerEl.classList.toggle('is-dock-top', dockTop);
   }
 
   function close() {
     if (!openState) return;
     openState = false;
+    BBSceneAnims.resetView();
+    arrowEl?.remove();
+    arrowEl = null;
     stopPreview();
     if (pollTimer) { clearInterval(pollTimer); pollTimer = 0; }
     pointers.clear();
