@@ -67,6 +67,14 @@ window.BBAnimPlacer = (function () {
     document.querySelectorAll('body > div').forEach(el => {
       if (el === rootEl || el === overlayEl || el.id === 'hud' || el.id === 'joy' || el.id === 'bb-startup') return;
       const z = Number(window.getComputedStyle(el).zIndex) || 0;
+      if (z >= 90 && z < 1500) {
+        const exitBtn = el.querySelector('.bb-game-exit, button[aria-label="Leave"], button[aria-label="Exit"]');
+        if (exitBtn) { try { exitBtn.click(); } catch (e) {} }
+      }
+    });
+    document.querySelectorAll('body > div').forEach(el => {
+      if (el === rootEl || el === overlayEl || el.id === 'hud' || el.id === 'joy' || el.id === 'bb-startup') return;
+      const z = Number(window.getComputedStyle(el).zIndex) || 0;
       if (z >= 90 && z < 1500) el.remove();
     });
     if (typeof dumpActive !== 'undefined') dumpActive = false;

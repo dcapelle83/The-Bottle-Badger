@@ -314,6 +314,8 @@ window.BBSceneAnims = (function () {
 
   function draw(sceneId, layer, ctx, dt, meta) {
     if (!sceneId || !ctx || !meta) return;
+    const _cv = meta.canvas || ctx.canvas;
+    if (_cv && !_cv.isConnected) return;
     const w = meta.w || 480;
     const h = meta.h || 480;
     const now = performance.now();
