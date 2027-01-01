@@ -737,3 +737,66 @@ body.joy-right #act {
   contain:paint;
   animation:none!important;
   filter:none!important}
+
+/* === BBControls Unified Fixed Joystick === */
+#joy, .bb-fixed-joy {
+  position: fixed !important;
+  bottom: 18px !important;
+  left: 18px !important;
+  right: auto !important;
+  top: auto !important;
+  width: 92px !important;
+  height: 92px !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  box-sizing: border-box !important;
+  touch-action: none !important;
+  z-index: 260;
+  background: #66533b;
+  border: 2px solid #b99a64;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+body.joy-right #joy, body.joy-right .bb-fixed-joy {
+  left: auto !important;
+  right: 18px !important;
+}
+#knob, .bb-fixed-joy > .joy-knob {
+  position: absolute !important;
+  width: 36px !important;
+  height: 36px !important;
+  left: 26px !important;
+  top: 26px !important;
+  border-radius: 50% !important;
+  background: #c8a36a;
+  box-shadow: none;
+  pointer-events: none !important;
+}
+#joy.joy-skinned, .bb-fixed-joy.joy-skinned {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+#knob.joy-skinned, .bb-fixed-joy > .joy-knob.joy-skinned {
+  background-color: transparent !important;
+  border-radius: 0 !important;
+  width: 50% !important;
+  height: 50% !important;
+  left: 25% !important;
+  top: 25% !important;
+}
+.bb-control-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  align-content: center !important;
+  gap: 10px !important;
+  min-height: 112px !important;
+  padding: 8px 14px 18px 126px !important;
+  box-sizing: border-box !important;
+  flex: none !important;
+}
+body.joy-right .bb-control-bar {
+  justify-content: flex-end !important;
+  padding: 8px 126px 18px 14px !important;
+}
