@@ -1,0 +1,1 @@
+Six frames per animation, sheets arranged 3 columns x 2 rows, row-major. Transparent PNG and lossless WebP sheets; GIF previews. Flying loops; landing sequences should play once and hold last frame in game. Frame dimensions are sheet width / 3 and height / 2. Assets resized to maximum 128 pixels per frame.
