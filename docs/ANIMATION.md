@@ -92,9 +92,9 @@ Each step has:
 Sequence settings: `loop` (true = repeat, false = play once and stay on the last frame), `delayMin`/`delayMax` (random seconds hidden between loops), and `schedule`.
 
 - `schedule: "always"` (default, including older imports): existing behavior; plays when the scene is entered.
-- `schedule: "daytime"`: arrives once at dawn (6:00 AM, clock 360) and stays on its final frame. At dusk (8:00 PM, clock 1200), it retraces its path in reverse to the start pin and disappears until the next dawn. Entering or loading during the day shows it already landed, unless its arrival is still in progress. Time skips snap to the new time. Ducks use `duck-fly` to leave; other animations use their first step's animation.
+- `schedule: "daytime"` (**Morning in / Evening out**): arrives once a day, only when the player first leaves home, if it is at or after 6:00 AM and before `arriveBefore` (minutes, default 540 = 9:00 AM). Other daytime map visits show it already on its final frame. On the first map visit at or after `leaveAfter` (default 1020 = 5:00 PM) and before 8:00 PM, it retraces its path to the start pin and stays gone for the rest of that day. If it is still there when 8:00 PM is reached on the map, it leaves then. It is hidden from 8:00 PM until 6:00 AM. Both events are recorded per day in the game save. Time skips snap to the corresponding static state. Ducks use `duck-fly` to leave; other animations use their first step's animation.
 
-Choose **Always** or **Dawn to dusk** in the Animation Placer's **Sequence** tab. Developer mode adds **Preview dawn** and **Preview dusk** there; these change the current game's clock. The three shipped overworld ducks use daytime, including previously saved edits to those ducks that have no schedule.
+Choose **Always** or **Morning in / Evening out** in the Animation Placer's **Sequence** tab, where both times can be edited. Older data without these times uses the defaults. Developer mode adds **Preview arrival** and **Preview departure** there; these change the current game's clock but do not consume the daily events. The three shipped overworld ducks use this schedule, including previously saved edits to those ducks.
 
 Example (shipped on the overworld map, `ow-duck-lake-sequence`): fly in from off the left edge, land on the lake near Lake Dive, wait, fly off the top, repeat every 20-40 s.
 

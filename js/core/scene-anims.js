@@ -64,6 +64,13 @@ window.BBSceneAnims = (function () {
         if (next.repeatChoice !== true && next.loop !== false) next = { ...next, loop: false };
         // Saved edits from before schedules get the shipped ducks' daytime schedule.
         if (next.schedule === undefined) next = { ...next, schedule: 'daytime', loop: false };
+        if (next.arriveBefore === undefined || next.leaveAfter === undefined) {
+          next = {
+            ...next,
+            arriveBefore: next.arriveBefore === undefined ? 540 : next.arriveBefore,
+            leaveAfter: next.leaveAfter === undefined ? 1020 : next.leaveAfter
+          };
+        }
         if (next !== i.sequence) {
           changed = true;
           return { ...i, sequence: next };
@@ -149,6 +156,8 @@ window.BBSceneAnims = (function () {
     return {
       enabled: true,
       schedule: seq.schedule === 'daytime' ? 'daytime' : 'always',
+      arriveBefore: clamp(num(seq.arriveBefore, 540), 0, 1439),
+      leaveAfter: clamp(num(seq.leaveAfter, 1020), 0, 1439),
       loop: seq.loop !== false,
       ...(seq.repeatChoice === true ? { repeatChoice: true } : {}),
       delayMin: dMin,
@@ -225,7 +234,7 @@ window.BBSceneAnims = (function () {
       const opts = { flipX: !!item.flipX };
       if (item.fps) opts.fps = item.fps;
       if (item.mode) opts.mode = item.mode;
-      rec = { inst: BBAnim.create(item.anim, opts), sig, pathT: rec ? rec.pathT : 0 };
+      rec = { inst: BBAnim.create(item.anim, opts), sig, sceneId, pathT: rec ? rec.pathT : 0 };
       runtimeMap.set(key, rec);
     }
     return rec;
@@ -240,7 +249,7 @@ window.BBSceneAnims = (function () {
   function seqSig(item) {
     if (!hasSeq(item)) return '';
     // Changing repetition or the wait between loops must not restart a landed duck.
-    const { loop, delayMin, delayMax, repeatChoice, ...motion } = item.sequence;
+    const { loop, delayMin, delayMax, repeatChoice, arriveBefore, leaveAfter, ...motion } = item.sequence;
     return JSON.stringify(motion) + '|' + item.x + '|' + item.y + '|' + item.anim;
   }
 
@@ -261,7 +270,8 @@ window.BBSceneAnims = (function () {
   function ensureSeq(rec, item) {
     const sig = seqSig(item);
     if (!rec.seq || rec.seq.sig !== sig) {
-      rec.seq = { sig, step: 0, t: 0, phase: 'step', delay: 0, flip: !!item.flipX, loop: !!item.sequence.loop };
+      rec.seq = { sig, step: 0, t: 0, phase: 'step', delay: 0, flip: !!item.flipX, loop: !!item.sequence.loop,
+        visited: !!(rec.seq && rec.seq.visited) };
       enterStep(rec, item, 0);
     }
     const s = rec.seq;
@@ -296,15 +306,81 @@ window.BBSceneAnims = (function () {
   // Same boundaries as night() in js/ui/hud.js: 6:00 AM to 8:00 PM.
   const DAWN = 360;
   const DUSK = 1200;
+  let dailySchedule = Object.create(null);
+  let pendingHomeArrivals = new Map();
+
+  function arriveBefore(item) {
+    const v = Number(item.sequence.arriveBefore);
+    return item.sequence.arriveBefore !== undefined && item.sequence.arriveBefore !== null && Number.isFinite(v) ? v : 540;
+  }
+  function leaveAfter(item) {
+    const v = Number(item.sequence.leaveAfter);
+    return item.sequence.leaveAfter !== undefined && item.sequence.leaveAfter !== null && Number.isFinite(v) ? v : 1020;
+  }
 
   function scheduleTime() {
     const c = typeof clock !== 'undefined' && Number.isFinite(Number(clock)) ? Number(clock) : 720;
     const d = typeof day !== 'undefined' && Number.isFinite(Number(day)) ? Number(day) : 0;
     return {
       clock: c,
+      day: d,
       absolute: d * 1440 + c,
       dark: typeof night === 'function' ? night() : (c < DAWN || c >= DUSK)
     };
+  }
+
+  function dailyKey(rec, item) {
+    return (rec.sceneId || 'overworld') + ':' + item.id;
+  }
+
+  function peekDaily(key) {
+    const d = scheduleTime().day;
+    const st = dailySchedule[key];
+    return st && st.day === d ? st : { day: d, morning: false, departed: false };
+  }
+
+  function markDaily(key, field) {
+    const st = { ...peekDaily(key) };
+    st[field] = true;
+    dailySchedule[key] = st;
+  }
+
+  function persistDaily() {
+    if (typeof save === 'function') save();
+  }
+
+  function saveScheduleState() {
+    return JSON.parse(JSON.stringify(dailySchedule));
+  }
+
+  function restoreScheduleState(raw) {
+    dailySchedule = Object.create(null);
+    pendingHomeArrivals.clear();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    for (const [key, st] of Object.entries(raw)) {
+      if (st && typeof st === 'object' && Number.isFinite(st.day)) {
+        dailySchedule[key] = { day: st.day, morning: !!st.morning, departed: !!st.departed };
+      }
+    }
+  }
+
+  // Called by the Leave button when the player exits the home scene to the map.
+  function leftHome() {
+    const now = scheduleTime();
+    let changed = false;
+    pendingHomeArrivals.clear();
+    for (const item of getSceneList('overworld')) {
+      if (!hasSeq(item) || item.sequence.schedule !== 'daytime') continue;
+      const key = 'overworld:' + item.id;
+      const st = peekDaily(key);
+      if (st.morning) continue;
+      markDaily(key, 'morning');
+      changed = true;
+      if (!now.dark && now.clock >= DAWN && now.clock < arriveBefore(item) && !st.departed) {
+        pendingHomeArrivals.set(item.id, now.day);
+      }
+    }
+    if (changed) persistDaily();
   }
 
   function snapDaytime(rec, item) {
@@ -313,34 +389,18 @@ window.BBSceneAnims = (function () {
     s.lastTime = now.absolute;
     s.lastDark = now.dark;
     s.flip = !!item.flipX;
-    if (now.dark) {
+    const st = peekDaily(dailyKey(rec, item));
+    if (now.dark || (st.departed && !s.preview)) {
       s.phase = 'hidden';
       s.step = 0;
       s.t = 0;
       return;
     }
-    let elapsed = Math.max(0, now.clock - DAWN); // one game minute equals one real second
     const steps = item.sequence.steps;
     for (let i = 0; i < steps.length; i++) {
-      const st = steps[i];
-      const total = st.duration + st.hold;
-      if (elapsed >= total) {
-        const prev = i === 0 ? item : steps[i - 1];
-        const dx = st.x - prev.x;
-        if (st.flip === 'auto' && Math.abs(dx) > 0.0005) s.flip = dx < 0;
-        elapsed -= total;
-        continue;
-      }
-      enterStep(rec, item, i);
-      if (elapsed < st.duration) {
-        s.phase = 'step';
-        s.t = elapsed;
-      } else {
-        s.phase = 'hold';
-        s.t = elapsed - st.duration;
-      }
-      rec.inst.update(elapsed);
-      return;
+      const prev = i === 0 ? item : steps[i - 1];
+      const dx = steps[i].x - prev.x;
+      if (steps[i].flip === 'auto' && Math.abs(dx) > 0.0005) s.flip = dx < 0;
     }
     enterStep(rec, item, steps.length - 1);
     s.phase = 'done';
@@ -397,29 +457,66 @@ window.BBSceneAnims = (function () {
     s.departT = 0;
   }
 
+  function enterDaytime(rec, item) {
+    const s = ensureSeq(rec, item);
+    const now = scheduleTime();
+    const key = dailyKey(rec, item);
+    const st = peekDaily(key);
+    let changed = false;
+    s.preview = false;
+    snapDaytime(rec, item);
+    const pending = rec.sceneId === 'overworld' && pendingHomeArrivals.has(item.id);
+    if (pending) {
+      const pendingDay = pendingHomeArrivals.get(item.id);
+      pendingHomeArrivals.delete(item.id);
+      if (pendingDay === now.day && !now.dark && !st.departed && now.clock >= DAWN && now.clock < arriveBefore(item)) {
+        s.flip = !!item.flipX;
+        enterStep(rec, item, 0);
+        return false;
+      }
+    }
+    if (!now.dark && !st.departed && now.clock >= leaveAfter(item)) {
+      startDeparture(rec, item, true);
+      markDaily(key, 'departed');
+      changed = true;
+    }
+    return changed;
+  }
+
   function syncDaytime(rec, item) {
-    if (!hasSeq(item) || item.sequence.schedule !== 'daytime') return;
+    if (!hasSeq(item) || item.sequence.schedule !== 'daytime') return false;
     const s = ensureSeq(rec, item);
     const now = scheduleTime();
     const delta = now.absolute - s.lastTime;
     const wasDark = s.lastDark;
+    const previousDay = s.scheduleDay;
     s.lastTime = now.absolute;
     s.lastDark = now.dark;
-    if (delta === 0) return;
-    // Normal frames advance by a fraction of a game minute. Sleeping and cheats jump.
+    s.scheduleDay = now.day;
+    if (delta === 0) return false;
+    const key = dailyKey(rec, item);
+    // Sleeping and cheats jump by several minutes at once.
     if (delta < -0.001 || delta > 5) {
+      s.preview = false;
       snapDaytime(rec, item);
-      return;
+      return false;
     }
+    if (previousDay !== undefined && previousDay !== now.day) s.preview = false;
     if (wasDark && !now.dark) {
-      s.flip = !!item.flipX;
-      enterStep(rec, item, 0);
+      // Dawn itself no longer triggers an arrival; leaving home does.
+      s.preview = false;
+      snapDaytime(rec, item);
     } else if (!wasDark && now.dark && s.phase !== 'hidden') {
-      startDeparture(rec, item, false);
+      if (s.phase !== 'depart') startDeparture(rec, item, false);
+      if (!s.preview && !peekDaily(key).departed) {
+        markDaily(key, 'departed');
+        return true;
+      }
     }
+    return false;
   }
 
-  function previewDaytime(sceneId, kind) {
+  function previewDaytime(sceneId, kind, selectedIdForPreview) {
     if (!isDevActive() || (kind !== 'dawn' && kind !== 'dusk') || typeof clock === 'undefined') return false;
     const daytime = () => getSceneList(sceneId).filter(i => hasSeq(i) && i.sequence.schedule === 'daytime');
     if (!daytime().length) return false;
@@ -427,21 +524,29 @@ window.BBSceneAnims = (function () {
     for (const item of daytime()) {
       if (item.paused) update(sceneId, item.id, { paused: false });
     }
-    clock = kind === 'dawn' ? DAWN : DUSK;
+    const items = daytime();
+    const chosen = items.find(i => i.id === selectedIdForPreview) || items[0];
+    if (kind === 'dawn') {
+      const limit = Math.min(DUSK, arriveBefore(chosen));
+      clock = limit > 420 ? 420 : Math.max(DAWN, limit - 1);
+      if (clock >= limit) clock = DAWN;
+    } else {
+      clock = Math.min(DUSK - 1, Math.max(DAWN, leaveAfter(chosen)));
+    }
     const now = scheduleTime();
-    for (const item of daytime()) {
+    for (const item of items) {
       const rec = getRuntime(sceneId, item);
       if (!rec) continue;
       const s = ensureSeq(rec, item);
       s.lastTime = now.absolute;
       s.lastDark = now.dark;
+      s.scheduleDay = now.day;
+      s.visited = true;
+      s.preview = true;
       if (kind === 'dawn') {
         s.flip = !!item.flipX;
         enterStep(rec, item, 0);
       } else {
-        s.phase = 'done';
-        s.step = item.sequence.steps.length - 1;
-        s.t = 0;
         startDeparture(rec, item, true);
       }
     }
@@ -536,6 +641,8 @@ window.BBSceneAnims = (function () {
     if (isDevActive() && item.sequence.schedule === 'daytime') {
       // Editor playback previews one arrival without changing the game clock.
       rec.seq.flip = !!item.flipX;
+      rec.seq.visited = true;
+      rec.seq.preview = true;
       enterStep(rec, item, 0);
     }
     return true;
@@ -887,6 +994,7 @@ window.BBSceneAnims = (function () {
   }
 
   function resetPlayback() {
+    if (typeof titleOpen !== 'undefined' && titleOpen) pendingHomeArrivals.clear();
     runtimeMap.clear();
     lastFrameScene = '';
     lastFrameTs = -1;
@@ -973,13 +1081,21 @@ window.BBSceneAnims = (function () {
     }
 
     const base = baseSizeFor(w, h);
+    let scheduleChanged = false;
     for (const item of list) {
       const rec = getRuntime(sceneId, item);
       if (!rec) continue;
       const seqOn = hasSeq(item);
       if (seqOn) {
         ensureSeq(rec, item);
-        if (!holdForTitle) syncDaytime(rec, item);
+        const daytime = item.sequence.schedule === 'daytime';
+        if (daytime && !titleVisible) {
+          if (!rec.seq.visited) {
+            rec.seq.visited = true;
+            rec.seq.scheduleDay = scheduleTime().day;
+            if (enterDaytime(rec, item)) scheduleChanged = true;
+          } else if (syncDaytime(rec, item)) scheduleChanged = true;
+        }
       }
       if (shouldStep && !holdForTitle && !globalPaused && !item.paused) {
         if (seqOn) advanceSeq(rec, item, dt);
@@ -997,6 +1113,8 @@ window.BBSceneAnims = (function () {
       const size = base * (pos.scale !== undefined ? pos.scale : (item.scale || 1));
       rec.inst.draw(ctx, pos.x, pos.y, size, size, { anchor: 'center' });
     }
+
+    if (scheduleChanged) persistDaily();
 
     if ((layer === 'front' || layer === 'all') && typeof BBAnimPlacer !== 'undefined' && BBAnimPlacer.isOpen && BBAnimPlacer.isOpen()) {
       drawOverlayGuides(ctx, list, w, h);
@@ -1149,6 +1267,9 @@ window.BBSceneAnims = (function () {
     draw,
     resetPlayback,
     syncOverworld,
+    leftHome,
+    saveScheduleState,
+    restoreScheduleState,
     getSceneList,
     getAllMerged,
     getActiveScene() { return activeScene; },

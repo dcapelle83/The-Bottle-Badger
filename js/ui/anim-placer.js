@@ -455,8 +455,8 @@ window.BBAnimPlacer = (function () {
     const st = BBSceneAnims.getSequenceState(getCurrentSceneId(), sel.id);
     if (!st) { el.textContent = ''; return; }
     let txt;
-    if (st.phase === 'hidden') txt = 'Hidden until dawn (6:00 AM)';
-    else if (st.phase === 'depart') txt = 'Flying off at dusk (8:00 PM)';
+    if (st.phase === 'hidden') txt = 'Hidden until the next morning';
+    else if (st.phase === 'depart') txt = 'Flying off for the evening';
     else if (st.phase === 'delay') txt = 'Waiting between loops (' + (st.delay || 0).toFixed(0) + ' s)';
     else if (st.phase === 'done') txt = 'Finished (played once) at step ' + (st.step + 1);
     else txt = 'Step ' + (st.step + 1) + ' of ' + st.total + (st.phase === 'hold' ? ' (holding)' : '');
@@ -528,7 +528,7 @@ window.BBAnimPlacer = (function () {
     scheduleLabel.className = 'bb-ap-pos';
     scheduleLabel.textContent = 'Schedule:';
     scheduleRow.append(scheduleLabel);
-    [['always', 'Always'], ['daytime', 'Dawn to dusk']].forEach(([value, label]) => {
+    [['always', 'Always'], ['daytime', 'Morning in / Evening out']].forEach(([value, label]) => {
       const active = (seq.schedule === 'daytime' ? 'daytime' : 'always') === value;
       const b = makeBtn(label, () => {
         const cur = BBSceneAnims.getSceneList(sid).find(i => i.id === sel.id);
@@ -545,14 +545,31 @@ window.BBAnimPlacer = (function () {
     if (seq.schedule === 'daytime') {
       const note = document.createElement('div');
       note.className = 'bb-ap-note';
-      note.textContent = 'Arrives at 6:00 AM, stays all day, and retraces its path at 8:00 PM. Hidden at night.';
+      note.textContent = 'Arrives when you first leave home in the morning, before the arrival cutoff. Leaves on your first map visit at or after the departure time, or at 8:00 PM if still here. Hidden at night.';
       drawerBodyEl.append(note);
+      const times = document.createElement('div');
+      times.className = 'bb-ap-grid';
+      [['arriveBefore', 'Arrive before', 540], ['leaveAfter', 'Leave after', 1020]].forEach(([field, label, fallback]) => {
+        const value = seq[field] !== undefined && Number.isFinite(Number(seq[field])) ? Number(seq[field]) : fallback;
+        const input = document.createElement('input');
+        input.type = 'time';
+        input.className = 'bb-ap-input';
+        input.dataset.apScheduleTime = field;
+        input.value = String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(Math.floor(value % 60)).padStart(2, '0');
+        input.onchange = () => {
+          const match = /^(\d{2}):(\d{2})$/.exec(input.value);
+          if (!match) return;
+          setSeq(sid, sel, { [field]: Number(match[1]) * 60 + Number(match[2]) });
+        };
+        times.append(makeField(label, input));
+      });
+      drawerBodyEl.append(times);
       if (typeof developerMode !== 'undefined' && developerMode) {
         const previewRow = document.createElement('div');
         previewRow.className = 'bb-ap-actions';
-        [['dawn', 'Preview dawn'], ['dusk', 'Preview dusk']].forEach(([kind, label]) => {
+        [['dawn', 'Preview arrival'], ['dusk', 'Preview departure']].forEach(([kind, label]) => {
           const b = makeBtn(label, () => {
-            if (!BBSceneAnims.previewDaytime(sid, kind)) return;
+            if (!BBSceneAnims.previewDaytime(sid, kind, sel.id)) return;
             const last = seq.steps[seq.steps.length - 1];
             const sc = getScene();
             if (sc && last) BBSceneAnims.panViewTo(last.x * sc.w, last.y * sc.h);
@@ -565,7 +582,7 @@ window.BBAnimPlacer = (function () {
         });
         const previewNote = document.createElement('div');
         previewNote.className = 'bb-ap-note';
-        previewNote.textContent = 'Previews change the time and play every Dawn to dusk animation in this scene. Use the developer save to preview.';
+        previewNote.textContent = 'Previews change the time and play every Morning in / Evening out animation in this scene. Use the developer save to preview.';
         drawerBodyEl.append(previewRow, previewNote);
       }
     }

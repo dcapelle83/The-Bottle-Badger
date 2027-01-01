@@ -18,6 +18,8 @@ window.BB_SCENE_ANIMS = {
       "sequence": {
         "enabled": true,
         "schedule": "daytime",
+        "arriveBefore": 540,
+        "leaveAfter": 1020,
         "loop": false,
         "delayMin": 0,
         "delayMax": 0,
@@ -67,6 +69,8 @@ window.BB_SCENE_ANIMS = {
       "sequence": {
         "enabled": true,
         "schedule": "daytime",
+        "arriveBefore": 540,
+        "leaveAfter": 1020,
         "loop": false,
         "delayMin": 0,
         "delayMax": 0,
@@ -116,6 +120,8 @@ window.BB_SCENE_ANIMS = {
       "sequence": {
         "enabled": true,
         "schedule": "daytime",
+        "arriveBefore": 540,
+        "leaveAfter": 1020,
         "loop": false,
         "delayMin": 0,
         "delayMax": 0,
