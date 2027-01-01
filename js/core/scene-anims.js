@@ -59,9 +59,15 @@ window.BBSceneAnims = (function () {
             return step && step.anim === st.anim && Number(step.x) === st.x && Number(step.y) === st.y;
           }));
       }
-      if (fixed && i.sequence && i.sequence.repeatChoice !== true && i.sequence.loop !== false) {
-        changed = true;
-        return { ...i, sequence: { ...i.sequence, loop: false } };
+      if (fixed && i.sequence) {
+        let next = i.sequence;
+        if (next.repeatChoice !== true && next.loop !== false) next = { ...next, loop: false };
+        // Saved edits from before schedules get the shipped ducks' daytime schedule.
+        if (next.schedule === undefined) next = { ...next, schedule: 'daytime', loop: false };
+        if (next !== i.sequence) {
+          changed = true;
+          return { ...i, sequence: next };
+        }
       }
       return i;
     });
@@ -142,6 +148,7 @@ window.BBSceneAnims = (function () {
     if (dMax < dMin) { const t = dMin; dMin = dMax; dMax = t; }
     return {
       enabled: true,
+      schedule: seq.schedule === 'daytime' ? 'daytime' : 'always',
       loop: seq.loop !== false,
       ...(seq.repeatChoice === true ? { repeatChoice: true } : {}),
       delayMin: dMin,
@@ -258,7 +265,12 @@ window.BBSceneAnims = (function () {
       enterStep(rec, item, 0);
     }
     const s = rec.seq;
-    const looping = !!item.sequence.loop;
+    if (item.sequence.schedule === 'daytime' && !s.daytime) {
+      s.daytime = true;
+      snapDaytime(rec, item);
+    }
+    const looping = item.sequence.schedule !== 'daytime' && !!item.sequence.loop;
+    if (item.sequence.schedule === 'daytime') s.loop = false;
     if (s.loop !== looping) {
       s.loop = looping;
       if (!looping && s.phase === 'delay') {
@@ -281,9 +293,168 @@ window.BBSceneAnims = (function () {
     s.t = 0;
   }
 
+  // Same boundaries as night() in js/ui/hud.js: 6:00 AM to 8:00 PM.
+  const DAWN = 360;
+  const DUSK = 1200;
+
+  function scheduleTime() {
+    const c = typeof clock !== 'undefined' && Number.isFinite(Number(clock)) ? Number(clock) : 720;
+    const d = typeof day !== 'undefined' && Number.isFinite(Number(day)) ? Number(day) : 0;
+    return {
+      clock: c,
+      absolute: d * 1440 + c,
+      dark: typeof night === 'function' ? night() : (c < DAWN || c >= DUSK)
+    };
+  }
+
+  function snapDaytime(rec, item) {
+    const s = rec.seq;
+    const now = scheduleTime();
+    s.lastTime = now.absolute;
+    s.lastDark = now.dark;
+    s.flip = !!item.flipX;
+    if (now.dark) {
+      s.phase = 'hidden';
+      s.step = 0;
+      s.t = 0;
+      return;
+    }
+    let elapsed = Math.max(0, now.clock - DAWN); // one game minute equals one real second
+    const steps = item.sequence.steps;
+    for (let i = 0; i < steps.length; i++) {
+      const st = steps[i];
+      const total = st.duration + st.hold;
+      if (elapsed >= total) {
+        const prev = i === 0 ? item : steps[i - 1];
+        const dx = st.x - prev.x;
+        if (st.flip === 'auto' && Math.abs(dx) > 0.0005) s.flip = dx < 0;
+        elapsed -= total;
+        continue;
+      }
+      enterStep(rec, item, i);
+      if (elapsed < st.duration) {
+        s.phase = 'step';
+        s.t = elapsed;
+      } else {
+        s.phase = 'hold';
+        s.t = elapsed - st.duration;
+      }
+      rec.inst.update(elapsed);
+      return;
+    }
+    enterStep(rec, item, steps.length - 1);
+    s.phase = 'done';
+    s.t = 0;
+    rec.inst.update(1000);
+  }
+
+  function startDeparture(rec, item, fromLanding) {
+    const s = rec.seq;
+    const steps = item.sequence.steps;
+    const points = [{ x: item.x, y: item.y }, ...steps.map(st => ({ x: st.x, y: st.y }))];
+    const segments = [];
+    let index = steps.length;
+    if (!fromLanding && s.phase !== 'done') {
+      const pos = computeSeqPosition(item, rec);
+      const i = Math.min(s.step, steps.length - 1);
+      if (s.phase === 'hold') index = i + 1;
+      else {
+        index = i;
+        segments.push({
+          from: { x: pos.nx, y: pos.ny }, to: points[i],
+          duration: steps[i].duration > 0 ? steps[i].duration * clamp(s.t / steps[i].duration, 0, 1) : 0,
+          step: steps[i]
+        });
+      }
+    } else {
+      computeSeqPosition(item, rec);
+    }
+    for (let i = index - 1; i >= 0; i--) {
+      segments.push({ from: points[i + 1], to: points[i], duration: steps[i].duration, step: steps[i] });
+    }
+    s.depart = segments.filter(seg => seg.duration > 0 &&
+      (Math.abs(seg.from.x - seg.to.x) > 0.000001 || Math.abs(seg.from.y - seg.to.y) > 0.000001));
+    s.departIndex = 0;
+    s.departT = 0;
+    s.phase = s.depart.length ? 'depart' : 'hidden';
+    const duck = String(item.anim).startsWith('duck-') || steps.some(st => String(st.anim).startsWith('duck-'));
+    const name = duck && typeof BBAnim !== 'undefined' && BBAnim.get('duck-fly') ? 'duck-fly' : steps[0].anim;
+    if (typeof BBAnim !== 'undefined' && BBAnim.get(name)) {
+      try { rec.inst.play(name, item.fps ? { fps: item.fps } : {}); } catch (e) {}
+    }
+  }
+
+  function advanceDeparture(rec, dt) {
+    const s = rec.seq;
+    s.departT += Math.max(0, Number(dt) || 0);
+    while (s.departIndex < s.depart.length) {
+      const seg = s.depart[s.departIndex];
+      if (s.departT < seg.duration) return;
+      s.departT -= seg.duration;
+      s.departIndex++;
+    }
+    s.phase = 'hidden';
+    s.departT = 0;
+  }
+
+  function syncDaytime(rec, item) {
+    if (!hasSeq(item) || item.sequence.schedule !== 'daytime') return;
+    const s = ensureSeq(rec, item);
+    const now = scheduleTime();
+    const delta = now.absolute - s.lastTime;
+    const wasDark = s.lastDark;
+    s.lastTime = now.absolute;
+    s.lastDark = now.dark;
+    if (delta === 0) return;
+    // Normal frames advance by a fraction of a game minute. Sleeping and cheats jump.
+    if (delta < -0.001 || delta > 5) {
+      snapDaytime(rec, item);
+      return;
+    }
+    if (wasDark && !now.dark) {
+      s.flip = !!item.flipX;
+      enterStep(rec, item, 0);
+    } else if (!wasDark && now.dark && s.phase !== 'hidden') {
+      startDeparture(rec, item, false);
+    }
+  }
+
+  function previewDaytime(sceneId, kind) {
+    if (!isDevActive() || (kind !== 'dawn' && kind !== 'dusk') || typeof clock === 'undefined') return false;
+    const daytime = () => getSceneList(sceneId).filter(i => hasSeq(i) && i.sequence.schedule === 'daytime');
+    if (!daytime().length) return false;
+    globalPaused = false;
+    for (const item of daytime()) {
+      if (item.paused) update(sceneId, item.id, { paused: false });
+    }
+    clock = kind === 'dawn' ? DAWN : DUSK;
+    const now = scheduleTime();
+    for (const item of daytime()) {
+      const rec = getRuntime(sceneId, item);
+      if (!rec) continue;
+      const s = ensureSeq(rec, item);
+      s.lastTime = now.absolute;
+      s.lastDark = now.dark;
+      if (kind === 'dawn') {
+        s.flip = !!item.flipX;
+        enterStep(rec, item, 0);
+      } else {
+        s.phase = 'done';
+        s.step = item.sequence.steps.length - 1;
+        s.t = 0;
+        startDeparture(rec, item, true);
+      }
+    }
+    return true;
+  }
+
   function advanceSeq(rec, item, dt) {
     const seq = item.sequence;
     const s = ensureSeq(rec, item);
+    if (seq.schedule === 'daytime') {
+      if (s.phase === 'depart') { advanceDeparture(rec, dt); return; }
+      if (s.phase === 'hidden') return;
+    }
     if (s.phase === 'done') return;
     if (s.phase === 'delay') {
       s.t += dt;
@@ -300,7 +471,7 @@ window.BBSceneAnims = (function () {
       s.t -= len;
       if (s.phase === 'step' && step.hold > 0) { s.phase = 'hold'; continue; }
       if (s.step + 1 < seq.steps.length) { enterStep(rec, item, s.step + 1); continue; }
-      if (seq.loop) {
+      if (seq.loop && seq.schedule !== 'daytime') {
         s.phase = 'delay';
         s.delay = randDelay(seq);
         s.t = 0;
@@ -316,6 +487,25 @@ window.BBSceneAnims = (function () {
     const seq = item.sequence;
     const s = ensureSeq(rec, item);
     const n = seq.steps.length;
+    if (s.phase === 'hidden') {
+      return { nx: item.x, ny: item.y, flip: !!item.flipX, scale: item.scale || 1, hidden: true, step: 0, phase: 'hidden', anim: item.anim };
+    }
+    if (s.phase === 'depart') {
+      const seg = s.depart[s.departIndex];
+      const u = clamp(s.departT / seg.duration, 0, 1);
+      const dx = seg.to.x - seg.from.x;
+      if (seg.step.flip === 'left') s.flip = false;
+      else if (seg.step.flip === 'right') s.flip = true;
+      else if (seg.step.flip === 'none') s.flip = !!item.flipX;
+      else if (Math.abs(dx) > 0.0005) s.flip = dx < 0;
+      return {
+        nx: seg.from.x + (seg.to.x - seg.from.x) * u,
+        ny: seg.from.y + (seg.to.y - seg.from.y) * u,
+        flip: s.flip,
+        scale: seg.step.scale !== null && seg.step.scale !== undefined ? seg.step.scale : (item.scale || 1),
+        hidden: false, step: s.step, phase: 'depart', anim: rec.inst.name
+      };
+    }
     const i = s.phase === 'done' ? n - 1 : Math.min(s.step, n - 1);
     const step = seq.steps[i];
     const prev = i === 0 ? { x: item.x, y: item.y } : { x: seq.steps[i - 1].x, y: seq.steps[i - 1].y };
@@ -343,6 +533,11 @@ window.BBSceneAnims = (function () {
     if (!rec) return false;
     rec.seq = null;
     ensureSeq(rec, item);
+    if (isDevActive() && item.sequence.schedule === 'daytime') {
+      // Editor playback previews one arrival without changing the game clock.
+      rec.seq.flip = !!item.flipX;
+      enterStep(rec, item, 0);
+    }
     return true;
   }
 
@@ -492,6 +687,7 @@ window.BBSceneAnims = (function () {
       const item = ordered[i];
       const rec = runtimeMap.get(activeScene.id + ':' + item.id);
       const pos = rec ? computePosition(item, rec, activeScene.w, activeScene.h) : { x: item.x * activeScene.w, y: item.y * activeScene.h, nx: item.x, ny: item.y };
+      if (pos.hidden && hasSeq(item) && item.sequence.schedule === 'daytime') continue;
       const cPos = normToClient(pos.nx, pos.ny);
       if (!cPos) continue;
       // Approximate rendered radius in client px
@@ -781,7 +977,10 @@ window.BBSceneAnims = (function () {
       const rec = getRuntime(sceneId, item);
       if (!rec) continue;
       const seqOn = hasSeq(item);
-      if (seqOn) ensureSeq(rec, item);
+      if (seqOn) {
+        ensureSeq(rec, item);
+        if (!holdForTitle) syncDaytime(rec, item);
+      }
       if (shouldStep && !holdForTitle && !globalPaused && !item.paused) {
         if (seqOn) advanceSeq(rec, item, dt);
         rec.inst.update(dt);
@@ -918,7 +1117,23 @@ window.BBSceneAnims = (function () {
     for (const [sceneId, arr] of Object.entries(parsed)) {
       if (Array.isArray(arr)) {
         ov[sceneId] = arr.map(cloneItem);
+        // Let the existing correction update legacy data for the three shipped ducks.
+        if (sceneId === 'overworld') {
+          ov[sceneId].forEach((item, index) => {
+            const original = arr[index];
+            if (item.sequence && original.sequence.schedule === undefined) delete item.sequence.schedule;
+          });
+        }
         count += ov[sceneId].length;
+      }
+    }
+    saveDevOverrides();
+    // Imported legacy sequences default to the previous behavior.
+    for (const sceneId of Object.keys(parsed)) {
+      if (Array.isArray(ov[sceneId])) {
+        for (const item of ov[sceneId]) {
+          if (item.sequence && item.sequence.schedule === undefined) item.sequence.schedule = 'always';
+        }
       }
     }
     saveDevOverrides();
@@ -960,6 +1175,7 @@ window.BBSceneAnims = (function () {
     getSelectedId() { return selectedId; },
     setSelectedId(id) { selectedId = id || null; },
     restartSequence,
+    previewDaytime,
     getSequenceState,
     hasSequence: hasSeq,
     getSelectedStep() { return selectedStep; },

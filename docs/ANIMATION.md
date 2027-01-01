@@ -89,7 +89,12 @@ Each step has:
 - `flip`: `auto` (face the direction of travel), `none`, `left`, or `right`.
 - `scale`: optional per-step scale (`null` = placement scale).
 
-Sequence settings: `loop` (true = repeat, false = play once and stay on the last frame) and `delayMin`/`delayMax` (random seconds hidden between loops).
+Sequence settings: `loop` (true = repeat, false = play once and stay on the last frame), `delayMin`/`delayMax` (random seconds hidden between loops), and `schedule`.
+
+- `schedule: "always"` (default, including older imports): existing behavior; plays when the scene is entered.
+- `schedule: "daytime"`: arrives once at dawn (6:00 AM, clock 360) and stays on its final frame. At dusk (8:00 PM, clock 1200), it retraces its path in reverse to the start pin and disappears until the next dawn. Entering or loading during the day shows it already landed, unless its arrival is still in progress. Time skips snap to the new time. Ducks use `duck-fly` to leave; other animations use their first step's animation.
+
+Choose **Always** or **Dawn to dusk** in the Animation Placer's **Sequence** tab. Developer mode adds **Preview dawn** and **Preview dusk** there; these change the current game's clock. The three shipped overworld ducks use daytime, including previously saved edits to those ducks that have no schedule.
 
 Example (shipped on the overworld map, `ow-duck-lake-sequence`): fly in from off the left edge, land on the lake near Lake Dive, wait, fly off the top, repeat every 20-40 s.
 

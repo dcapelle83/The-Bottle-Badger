@@ -455,7 +455,9 @@ window.BBAnimPlacer = (function () {
     const st = BBSceneAnims.getSequenceState(getCurrentSceneId(), sel.id);
     if (!st) { el.textContent = ''; return; }
     let txt;
-    if (st.phase === 'delay') txt = 'Waiting between loops (' + (st.delay || 0).toFixed(0) + ' s)';
+    if (st.phase === 'hidden') txt = 'Hidden until dawn (6:00 AM)';
+    else if (st.phase === 'depart') txt = 'Flying off at dusk (8:00 PM)';
+    else if (st.phase === 'delay') txt = 'Waiting between loops (' + (st.delay || 0).toFixed(0) + ' s)';
     else if (st.phase === 'done') txt = 'Finished (played once) at step ' + (st.step + 1);
     else txt = 'Step ' + (st.step + 1) + ' of ' + st.total + (st.phase === 'hold' ? ' (holding)' : '');
     el.textContent = txt;
@@ -519,6 +521,54 @@ window.BBAnimPlacer = (function () {
     const gotoPin = makeBtn('Go to pin', () => goToSelected(true));
     top.append(bringPin, gotoPin);
     drawerBodyEl.append(top);
+
+    const scheduleRow = document.createElement('div');
+    scheduleRow.className = 'bb-ap-actions';
+    const scheduleLabel = document.createElement('span');
+    scheduleLabel.className = 'bb-ap-pos';
+    scheduleLabel.textContent = 'Schedule:';
+    scheduleRow.append(scheduleLabel);
+    [['always', 'Always'], ['daytime', 'Dawn to dusk']].forEach(([value, label]) => {
+      const active = (seq.schedule === 'daytime' ? 'daytime' : 'always') === value;
+      const b = makeBtn(label, () => {
+        const cur = BBSceneAnims.getSceneList(sid).find(i => i.id === sel.id);
+        if (!cur || !cur.sequence) return;
+        const next = { ...cur.sequence, schedule: value };
+        if (value === 'daytime') { next.loop = false; next.repeatChoice = true; }
+        BBSceneAnims.update(sid, cur.id, { sequence: next });
+        renderDrawer();
+      }, active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      scheduleRow.append(b);
+    });
+    drawerBodyEl.append(scheduleRow);
+    if (seq.schedule === 'daytime') {
+      const note = document.createElement('div');
+      note.className = 'bb-ap-note';
+      note.textContent = 'Arrives at 6:00 AM, stays all day, and retraces its path at 8:00 PM. Hidden at night.';
+      drawerBodyEl.append(note);
+      if (typeof developerMode !== 'undefined' && developerMode) {
+        const previewRow = document.createElement('div');
+        previewRow.className = 'bb-ap-actions';
+        [['dawn', 'Preview dawn'], ['dusk', 'Preview dusk']].forEach(([kind, label]) => {
+          const b = makeBtn(label, () => {
+            if (!BBSceneAnims.previewDaytime(sid, kind)) return;
+            const last = seq.steps[seq.steps.length - 1];
+            const sc = getScene();
+            if (sc && last) BBSceneAnims.panViewTo(last.x * sc.w, last.y * sc.h);
+            collapsed = true;
+            updateTopButtons();
+            updateArrow();
+          });
+          b.classList.add('bb-ap-btn-gold');
+          previewRow.append(b);
+        });
+        const previewNote = document.createElement('div');
+        previewNote.className = 'bb-ap-note';
+        previewNote.textContent = 'Previews change the time and play every Dawn to dusk animation in this scene. Use the developer save to preview.';
+        drawerBodyEl.append(previewRow, previewNote);
+      }
+    }
 
     const hint = document.createElement('div');
     hint.className = 'bb-ap-note';
@@ -643,8 +693,8 @@ window.BBAnimPlacer = (function () {
       }
       renderDrawer();
     }, seq.loop));
-    drawerBodyEl.append(loopRow);
-    if (seq.loop) {
+    if (seq.schedule !== 'daytime') drawerBodyEl.append(loopRow);
+    if (seq.loop && seq.schedule !== 'daytime') {
       const dg = document.createElement('div');
       dg.className = 'bb-ap-grid';
       dg.append(makeField('Random delay min (sec)', numInput(seq.delayMin, { min: '0', max: '600', step: '1' }, v => setSeq(sid, sel, { delayMin: Number(v) || 0 }))));
