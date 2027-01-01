@@ -160,6 +160,13 @@ window.BBAnimPlacer = (function () {
 
     const hit = BBSceneAnims.hitTest(e.clientX, e.clientY);
     const sid = getCurrentSceneId();
+    if (hit && hit.type === 'seq-pin') {
+      BBSceneAnims.setSelectedId(hit.item.id);
+      BBSceneAnims.setSelectedStep(hit.step);
+      dragMode = { type: 'seq-pin', id: hit.item.id, step: hit.step };
+      renderDrawer();
+      return;
+    }
     if (hit && hit.type === 'path-end') {
       BBSceneAnims.setSelectedId(hit.item.id);
       dragMode = { type: 'path-end', id: hit.item.id };
@@ -207,7 +214,28 @@ window.BBAnimPlacer = (function () {
       const list = BBSceneAnims.getSceneList(sid);
       const item = list.find(i => i.id === dragMode.id);
       if (!item) return;
+      if (dragMode.type === 'seq-pin') {
+        const n2 = BBSceneAnims.clientToNorm(e.clientX, e.clientY, true) || norm;
+        const nx = Number(n2.x.toFixed(4)), ny = Number(n2.y.toFixed(4));
+        if (!item.sequence) return;
+        if (dragMode.step < 0) {
+          BBSceneAnims.update(sid, dragMode.id, { x: nx, y: ny });
+        } else {
+          const steps = item.sequence.steps.map((s, k) => k === dragMode.step ? { ...s, x: nx, y: ny } : s);
+          BBSceneAnims.update(sid, dragMode.id, { sequence: { ...item.sequence, steps } });
+        }
+        syncLiveReadouts();
+        return;
+      }
       if (dragMode.type === 'item') {
+        if (item.sequence && item.sequence.enabled) {
+          const n2 = BBSceneAnims.clientToNorm(e.clientX, e.clientY, true) || norm;
+          const dx = n2.x - item.x, dy = n2.y - item.y;
+          const steps = item.sequence.steps.map(s => ({ ...s, x: Number((s.x + dx).toFixed(4)), y: Number((s.y + dy).toFixed(4)) }));
+          BBSceneAnims.update(sid, dragMode.id, { x: Number(n2.x.toFixed(4)), y: Number(n2.y.toFixed(4)), sequence: { ...item.sequence, steps } });
+          syncLiveReadouts();
+          return;
+        }
         const dx = norm.x - item.x;
         const dy = norm.y - item.y;
         const patch = { x: Number(norm.x.toFixed(4)), y: Number(norm.y.toFixed(4)) };
@@ -348,6 +376,250 @@ window.BBAnimPlacer = (function () {
       sheetState.previewRaf = requestAnimationFrame(step);
     }
     sheetState.previewRaf = requestAnimationFrame(step);
+  }
+
+  let seqStepIdx = 0;
+  let seqStatusTimer = 0;
+
+  function duckExampleSequence(sel) {
+    // Fly in from off the left edge -> land -> wait -> fly off the top -> loop after 20-40 s
+    const lx = sel ? sel.x : 0.05, ly = sel ? sel.y : 0.4;
+    return {
+      start: { x: -0.06, y: Math.max(-0.2, ly - 0.12) },
+      sequence: {
+        enabled: true, loop: true, delayMin: 20, delayMax: 40,
+        steps: [
+          { anim: 'duck-fly', x: lx, y: ly, duration: 5, hold: 0, flip: 'auto', scale: null },
+          { anim: 'duck-land-water', x: lx, y: ly, duration: 1.5, hold: 4, flip: 'none', scale: null },
+          { anim: 'duck-fly', x: Math.min(1.4, lx + 0.12), y: -0.08, duration: 4, hold: 0, flip: 'auto', scale: null }
+        ]
+      }
+    };
+  }
+
+  function setSeq(sid, sel, patch) {
+    const cur = getSelectedItem() || sel;
+    if (!cur || !cur.sequence) return;
+    BBSceneAnims.update(sid, cur.id, { sequence: { ...cur.sequence, ...patch } });
+  }
+
+  function setStep(sid, sel, idx, patch) {
+    const cur = getSelectedItem() || sel;
+    if (!cur || !cur.sequence) return;
+    const steps = cur.sequence.steps.map((s, k) => k === idx ? { ...s, ...patch } : s);
+    BBSceneAnims.update(sid, cur.id, { sequence: { ...cur.sequence, steps } });
+  }
+
+  function numInput(value, attrs, onChange) {
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.className = 'bb-ap-input';
+    Object.assign(inp, attrs || {});
+    inp.value = value === null || value === undefined ? '' : String(value);
+    inp.onchange = () => onChange(inp.value);
+    return inp;
+  }
+
+  function updateSeqStatus() {
+    if (!drawerBodyEl || activeTab !== 'seq') return;
+    const el = drawerBodyEl.querySelector('[data-ap-seq-status]');
+    if (!el) return;
+    const sel = getSelectedItem();
+    if (!sel || !sel.sequence) { el.textContent = ''; return; }
+    const st = BBSceneAnims.getSequenceState(getCurrentSceneId(), sel.id);
+    if (!st) { el.textContent = ''; return; }
+    let txt;
+    if (st.phase === 'delay') txt = 'Waiting between loops (' + (st.delay || 0).toFixed(0) + ' s)';
+    else if (st.phase === 'done') txt = 'Finished (played once) at step ' + (st.step + 1);
+    else txt = 'Step ' + (st.step + 1) + ' of ' + st.total + (st.phase === 'hold' ? ' (holding)' : '');
+    el.textContent = txt;
+  }
+
+  function renderSequenceTab(sid, sel) {
+    if (!sel) {
+      drawerBodyEl.innerHTML = '<div class="bb-ap-note">Select or add an animation first (Edit tab), then come back to give it a sequence.</div>';
+      return;
+    }
+    const seq = sel.sequence && sel.sequence.enabled ? sel.sequence : null;
+    const top = document.createElement('div');
+    top.className = 'bb-ap-actions';
+    if (!seq) {
+      const note = document.createElement('div');
+      note.className = 'bb-ap-note';
+      note.textContent = 'A sequence plays steps in order: each step picks an animation and moves to its numbered pin. Good for: fly in from off-screen, land, wait, fly off, repeat.';
+      drawerBodyEl.append(note);
+      const mk = makeBtn('Add sequence to this placement', () => {
+        const ex = duckExampleSequence(sel);
+        BBSceneAnims.update(sid, sel.id, { x: sel.x, y: sel.y, sequence: { enabled: true, loop: true, delayMin: 0, delayMax: 0, steps: [
+          { anim: sel.anim, x: sel.x, y: sel.y, duration: 2, hold: 0, flip: 'auto', scale: null }
+        ] } });
+        seqStepIdx = 0;
+        BBSceneAnims.setSelectedStep(0);
+        renderDrawer();
+      });
+      mk.classList.add('bb-ap-btn-gold');
+      const duck = makeBtn('Duck example: fly in, land, wait, fly off', () => {
+        const ex = duckExampleSequence(sel);
+        BBSceneAnims.update(sid, sel.id, { x: ex.start.x, y: ex.start.y, sequence: ex.sequence });
+        seqStepIdx = 0;
+        BBSceneAnims.setSelectedStep(0);
+        renderDrawer();
+      });
+      top.append(mk, duck);
+      drawerBodyEl.append(top);
+      return;
+    }
+
+    if (seqStepIdx >= seq.steps.length) seqStepIdx = Math.max(0, seq.steps.length - 1);
+
+    const playBtn = makeBtn('▶ Play sequence from start', () => {
+      BBSceneAnims.setGlobalPaused(false);
+      if (sel.paused) BBSceneAnims.update(sid, sel.id, { paused: false });
+      BBSceneAnims.restartSequence(sid, sel.id);
+      updateTopButtons();
+      updateSeqStatus();
+    });
+    playBtn.classList.add('bb-ap-btn-gold');
+    const status = document.createElement('span');
+    status.className = 'bb-ap-pos';
+    status.dataset.apSeqStatus = '1';
+    const offBtn = makeBtn('Remove sequence', () => {
+      if (!confirm('Remove the sequence from this placement? It goes back to its normal animation.')) return;
+      BBSceneAnims.update(sid, sel.id, { sequence: null, x: Math.max(0, Math.min(1, sel.x)), y: Math.max(0, Math.min(1, sel.y)) });
+      renderDrawer();
+    });
+    top.append(playBtn, status, offBtn);
+    drawerBodyEl.append(top);
+
+    const hint = document.createElement('div');
+    hint.className = 'bb-ap-note';
+    hint.textContent = 'Drag the green S pin (start) and the numbered pins on the scene. Pins can go past the edge for off-screen starts/ends. Tap ▾ Hide to see the whole scene.';
+    drawerBodyEl.append(hint);
+
+    // Step chips
+    const chips = document.createElement('div');
+    chips.className = 'bb-ap-chips';
+    const sChip = makeBtn('S start ' + Math.round(sel.x * 100) + '%,' + Math.round(sel.y * 100) + '%', () => {
+      seqStepIdx = -1; BBSceneAnims.setSelectedStep(-1); renderDrawer();
+    }, seqStepIdx === -1);
+    chips.append(sChip);
+    seq.steps.forEach((s, k) => {
+      const c = makeBtn((k + 1) + '. ' + s.anim, () => { seqStepIdx = k; BBSceneAnims.setSelectedStep(k); renderDrawer(); }, seqStepIdx === k);
+      chips.append(c);
+    });
+    const addStep = makeBtn('+ Add step', () => {
+      const last = seq.steps[seq.steps.length - 1];
+      const steps = [...seq.steps, { anim: last ? last.anim : sel.anim, x: last ? last.x : sel.x, y: last ? last.y : sel.y, duration: 3, hold: 0, flip: 'auto', scale: null }];
+      setSeq(sid, sel, { steps });
+      seqStepIdx = steps.length - 1;
+      BBSceneAnims.setSelectedStep(seqStepIdx);
+      renderDrawer();
+    });
+    addStep.classList.add('bb-ap-btn-gold');
+    chips.append(addStep);
+    drawerBodyEl.append(chips);
+
+    if (seqStepIdx >= 0) {
+      const st = seq.steps[seqStepIdx];
+      const k = seqStepIdx;
+      const grid = document.createElement('div');
+      grid.className = 'bb-ap-grid';
+
+      const animSel = document.createElement('select');
+      animSel.className = 'bb-ap-input';
+      for (const n of BBAnim.list().filter(n => n !== '__placer_preview__')) {
+        const o = document.createElement('option');
+        o.value = o.textContent = n;
+        if (n === st.anim) o.selected = true;
+        animSel.append(o);
+      }
+      animSel.onchange = () => { setStep(sid, sel, k, { anim: animSel.value }); renderDrawer(); };
+      grid.append(makeField('Step ' + (k + 1) + ' anim', animSel));
+
+      const flipSel = document.createElement('select');
+      flipSel.className = 'bb-ap-input';
+      [['auto', 'Auto (face direction)'], ['none', 'No flip (as placed)'], ['left', 'Face left'], ['right', 'Face right']].forEach(([v, l]) => {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = l;
+        if (v === st.flip) o.selected = true;
+        flipSel.append(o);
+      });
+      flipSel.onchange = () => setStep(sid, sel, k, { flip: flipSel.value });
+      grid.append(makeField('Flip', flipSel));
+
+      grid.append(makeField('Move time (sec)', numInput(st.duration, { min: '0', max: '600', step: '0.5' }, v => setStep(sid, sel, k, { duration: Number(v) || 0 }))));
+      grid.append(makeField('Hold after (sec)', numInput(st.hold, { min: '0', max: '600', step: '0.5' }, v => setStep(sid, sel, k, { hold: Number(v) || 0 }))));
+      grid.append(makeField('Scale (blank = default)', numInput(st.scale, { min: '0.15', max: '6', step: '0.05', placeholder: 'default' }, v => setStep(sid, sel, k, { scale: v.trim() === '' ? null : Number(v) }))));
+
+      const xy = document.createElement('div');
+      xy.className = 'bb-ap-inline';
+      xy.append(
+        numInput(Number(st.x.toFixed(3)), { step: '0.01', min: '-0.5', max: '1.5' }, v => setStep(sid, sel, k, { x: Number(v) })),
+        numInput(Number(st.y.toFixed(3)), { step: '0.01', min: '-0.5', max: '1.5' }, v => setStep(sid, sel, k, { y: Number(v) }))
+      );
+      grid.append(makeField('Target X, Y (0-1)', xy));
+      drawerBodyEl.append(grid);
+
+      const ord = document.createElement('div');
+      ord.className = 'bb-ap-actions';
+      const up = makeBtn('↑ Move up', () => {
+        if (k === 0) return;
+        const steps = seq.steps.slice();
+        [steps[k - 1], steps[k]] = [steps[k], steps[k - 1]];
+        setSeq(sid, sel, { steps });
+        seqStepIdx = k - 1; BBSceneAnims.setSelectedStep(seqStepIdx);
+        renderDrawer();
+      });
+      up.disabled = k === 0;
+      const down = makeBtn('↓ Move down', () => {
+        if (k >= seq.steps.length - 1) return;
+        const steps = seq.steps.slice();
+        [steps[k + 1], steps[k]] = [steps[k], steps[k + 1]];
+        setSeq(sid, sel, { steps });
+        seqStepIdx = k + 1; BBSceneAnims.setSelectedStep(seqStepIdx);
+        renderDrawer();
+      });
+      down.disabled = k >= seq.steps.length - 1;
+      const del = makeBtn('Remove step', () => {
+        const steps = seq.steps.filter((_, j) => j !== k);
+        if (!steps.length) { alert('A sequence needs at least one step. Use "Remove sequence" instead.'); return; }
+        setSeq(sid, sel, { steps });
+        seqStepIdx = Math.max(0, k - 1); BBSceneAnims.setSelectedStep(seqStepIdx);
+        renderDrawer();
+      });
+      del.classList.add('bb-ap-btn-danger');
+      ord.append(up, down, del);
+      drawerBodyEl.append(ord);
+    } else {
+      const g = document.createElement('div');
+      g.className = 'bb-ap-grid';
+      const xy = document.createElement('div');
+      xy.className = 'bb-ap-inline';
+      xy.append(
+        numInput(Number(sel.x.toFixed(3)), { step: '0.01', min: '-0.5', max: '1.5' }, v => BBSceneAnims.update(sid, sel.id, { x: Number(v) })),
+        numInput(Number(sel.y.toFixed(3)), { step: '0.01', min: '-0.5', max: '1.5' }, v => BBSceneAnims.update(sid, sel.id, { y: Number(v) }))
+      );
+      g.append(makeField('Start X, Y (S pin)', xy));
+      drawerBodyEl.append(g);
+    }
+
+    // Loop settings
+    const loopRow = document.createElement('div');
+    loopRow.className = 'bb-ap-actions';
+    loopRow.append(makeBtn(seq.loop ? 'Repeat: LOOP' : 'Repeat: PLAY ONCE', () => { setSeq(sid, sel, { loop: !seq.loop }); renderDrawer(); }, seq.loop));
+    drawerBodyEl.append(loopRow);
+    if (seq.loop) {
+      const dg = document.createElement('div');
+      dg.className = 'bb-ap-grid';
+      dg.append(makeField('Random delay min (sec)', numInput(seq.delayMin, { min: '0', max: '600', step: '1' }, v => setSeq(sid, sel, { delayMin: Number(v) || 0 }))));
+      dg.append(makeField('Random delay max (sec)', numInput(seq.delayMax, { min: '0', max: '600', step: '1' }, v => setSeq(sid, sel, { delayMax: Number(v) || 0 }))));
+      drawerBodyEl.append(dg);
+      const dn = document.createElement('div');
+      dn.className = 'bb-ap-note';
+      dn.textContent = 'Between loops the animation hides for a random time between min and max (0 = restart right away).';
+      drawerBodyEl.append(dn);
+    }
+    updateSeqStatus();
   }
 
   function renderDrawer() {
@@ -568,6 +840,8 @@ window.BBAnimPlacer = (function () {
         grid.append(makeField('Motion', opts));
         drawerBodyEl.append(grid);
       }
+    } else if (activeTab === 'seq') {
+      renderSequenceTab(sid, sel);
     } else if (activeTab === 'sheet') {
       const top = document.createElement('div');
       top.className = 'bb-ap-sheet-top';
@@ -826,7 +1100,7 @@ window.BBAnimPlacer = (function () {
 
     const tabs = document.createElement('div');
     tabs.className = 'bb-ap-tabs';
-    [['edit', 'Edit'], ['path', 'Path'], ['sheet', 'Load Sheet'], ['export', 'Export / Import']].forEach(([key, label]) => {
+    [['edit', 'Edit'], ['path', 'Path'], ['seq', 'Sequence'], ['sheet', 'Load Sheet'], ['export', 'Export / Import']].forEach(([key, label]) => {
       const tb = document.createElement('button');
       tb.type = 'button';
       tb.dataset.apTab = key;
@@ -851,6 +1125,7 @@ window.BBAnimPlacer = (function () {
     pollTimer = window.setInterval(() => {
       syncActiveScene();
       positionOverlay();
+      updateSeqStatus();
     }, 180);
   }
 

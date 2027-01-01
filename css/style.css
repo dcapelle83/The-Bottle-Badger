@@ -989,3 +989,13 @@ body.joy-right .bb-control-bar {
   font: 11px/1.35 monospace;
   resize: vertical;
 }
+
+/* Sequence tab: keep the phone panel compact so scene pins stay visible */
+.bb-ap-drawer.is-collapsed { display: none; }
+.bb-ap-tabs { flex-wrap: wrap; }
+.bb-ap-tab { min-height: 36px; min-width: 56px; }
+.bb-ap-btn, .bb-ap-chip { min-height: 34px; }
+@media (max-width: 779px) {
+  .bb-ap-drawer { max-height: 38dvh; }
+  .bb-ap-topbar { padding: 4px 6px; }
+}

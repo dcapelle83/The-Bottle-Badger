@@ -30,7 +30,7 @@ window.BBSceneAnims = (function () {
   }
 
   function cloneItem(it) {
-    return {
+    const out = {
       id: String(it.id || ('anim-' + Math.random().toString(36).slice(2, 8))),
       anim: String(it.anim || 'duck-fly'),
       x: clamp01(Number(it.x)),
@@ -41,6 +41,7 @@ window.BBSceneAnims = (function () {
       fps: it.fps !== null && it.fps !== undefined && it.fps !== '' ? clamp(Number(it.fps) || 8, 1, 60) : null,
       mode: it.mode || null,
       paused: !!it.paused,
+      sequence: cloneSequence(it.sequence),
       path: it.path && it.path.enabled ? {
         enabled: true,
         endX: clamp01(Number(it.path.endX)),
@@ -50,11 +51,48 @@ window.BBSceneAnims = (function () {
         autoFlip: it.path.autoFlip !== false
       } : null
     };
+    if (out.sequence) {
+      out.x = clampRange(Number(it.x), -0.5, 1.5, 0.5);
+      out.y = clampRange(Number(it.y), -0.5, 1.5, 0.5);
+    }
+    return out;
   }
 
   function clamp(v, lo, hi) {
     if (!Number.isFinite(v)) return lo;
     return Math.max(lo, Math.min(hi, v));
+  }
+
+  function clampRange(v, lo, hi, dflt) {
+    if (!Number.isFinite(v)) return dflt;
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function cloneSequence(seq) {
+    if (!seq || !seq.enabled || !Array.isArray(seq.steps)) return null;
+    const num = (v, d) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? d : Number(v));
+    let dMin = clamp(num(seq.delayMin, 0), 0, 600);
+    let dMax = clamp(num(seq.delayMax, dMin), 0, 600);
+    if (dMax < dMin) { const t = dMin; dMin = dMax; dMax = t; }
+    return {
+      enabled: true,
+      loop: seq.loop !== false,
+      delayMin: dMin,
+      delayMax: dMax,
+      steps: seq.steps.map(s => ({
+        anim: String(s.anim || 'duck-fly'),
+        x: clampRange(num(s.x, 0.5), -0.5, 1.5, 0.5),
+        y: clampRange(num(s.y, 0.5), -0.5, 1.5, 0.5),
+        duration: clamp(num(s.duration, 3), 0, 600),
+        hold: clamp(num(s.hold, 0), 0, 600),
+        flip: ['auto', 'left', 'right', 'none'].includes(s.flip) ? s.flip : 'auto',
+        scale: s.scale === null || s.scale === undefined || s.scale === '' ? null : clamp(Number(s.scale) || 1, 0.15, 6)
+      }))
+    };
+  }
+
+  function hasSeq(item) {
+    return !!(item && item.sequence && item.sequence.enabled && item.sequence.steps.length);
   }
 
   function clamp01(v) {
@@ -119,10 +157,121 @@ window.BBSceneAnims = (function () {
     return rec;
   }
 
+  // ---- Sequences -------------------------------------------------------
+  // A sequence is an ordered list of steps. Step i moves from the previous
+  // point (the placement x,y for step 0, otherwise step i-1's target) to its
+  // own target over "duration" seconds, then waits "hold" seconds there.
+  let selectedStep = -1; // -1 = start pin, otherwise step index (placer only)
+
+  function seqSig(item) {
+    return hasSeq(item) ? JSON.stringify(item.sequence) + '|' + item.x + '|' + item.y + '|' + item.anim : '';
+  }
+
+  function randDelay(seq) {
+    return seq.delayMin + Math.random() * Math.max(0, seq.delayMax - seq.delayMin);
+  }
+
+  function enterStep(rec, item, i) {
+    const step = item.sequence.steps[i];
+    rec.seq.step = i;
+    rec.seq.t = 0;
+    rec.seq.phase = 'step';
+    if (step && typeof BBAnim !== 'undefined' && BBAnim.get(step.anim)) {
+      try { rec.inst.play(step.anim, item.fps ? { fps: item.fps } : {}); } catch (e) {}
+    }
+  }
+
+  function ensureSeq(rec, item) {
+    const sig = seqSig(item);
+    if (!rec.seq || rec.seq.sig !== sig) {
+      rec.seq = { sig, step: 0, t: 0, phase: 'step', delay: 0, flip: !!item.flipX };
+      enterStep(rec, item, 0);
+    }
+    return rec.seq;
+  }
+
+  function advanceSeq(rec, item, dt) {
+    const seq = item.sequence;
+    const s = ensureSeq(rec, item);
+    if (s.phase === 'done') return;
+    if (s.phase === 'delay') {
+      s.t += dt;
+      if (s.t >= s.delay) { s.flip = !!item.flipX; enterStep(rec, item, 0); }
+      return;
+    }
+    s.t += dt;
+    let guard = 0;
+    while (guard++ < 64) {
+      const step = seq.steps[s.step];
+      if (!step) { s.phase = 'done'; return; }
+      const len = s.phase === 'step' ? step.duration : step.hold;
+      if (s.t < len) return;
+      s.t -= len;
+      if (s.phase === 'step' && step.hold > 0) { s.phase = 'hold'; continue; }
+      if (s.step + 1 < seq.steps.length) { enterStep(rec, item, s.step + 1); continue; }
+      if (seq.loop) {
+        s.phase = 'delay';
+        s.delay = randDelay(seq);
+        s.t = 0;
+        if (s.delay <= 0) { s.flip = !!item.flipX; enterStep(rec, item, 0); }
+        return;
+      }
+      s.phase = 'done';
+      s.t = 0;
+      return;
+    }
+  }
+
+  function computeSeqPosition(item, rec) {
+    const seq = item.sequence;
+    const s = ensureSeq(rec, item);
+    const n = seq.steps.length;
+    const i = Math.min(s.step, n - 1);
+    const step = seq.steps[i];
+    const prev = i === 0 ? { x: item.x, y: item.y } : { x: seq.steps[i - 1].x, y: seq.steps[i - 1].y };
+    let u = 1;
+    if (s.phase === 'step' && step.duration > 0) u = clamp(s.t / step.duration, 0, 1);
+    const nx = prev.x + (step.x - prev.x) * u;
+    const ny = prev.y + (step.y - prev.y) * u;
+    let flip = !!item.flipX;
+    if (step.flip === 'left') flip = true;
+    else if (step.flip === 'right') flip = false;
+    else if (step.flip === 'none') flip = !!item.flipX;
+    else {
+      const dx = step.x - prev.x;
+      if (Math.abs(dx) > 0.0005) s.flip = dx < 0;
+      flip = s.flip;
+    }
+    const scale = step.scale !== null && step.scale !== undefined ? step.scale : (item.scale || 1);
+    return { nx, ny, flip, scale, hidden: s.phase === 'delay', step: i, phase: s.phase, anim: step.anim };
+  }
+
+  function restartSequence(sceneId, id) {
+    const item = getSceneList(sceneId).find(i => i.id === id);
+    if (!hasSeq(item)) return false;
+    const rec = runtimeMap.get(sceneId + ':' + id);
+    if (!rec) return false;
+    rec.seq = null;
+    ensureSeq(rec, item);
+    return true;
+  }
+
+  function getSequenceState(sceneId, id) {
+    const item = getSceneList(sceneId).find(i => i.id === id);
+    if (!hasSeq(item)) return null;
+    const rec = runtimeMap.get(sceneId + ':' + id);
+    if (!rec || !rec.seq) return { step: 0, phase: 'step', total: item.sequence.steps.length };
+    return { step: rec.seq.step, phase: rec.seq.phase, total: item.sequence.steps.length, delay: rec.seq.delay };
+  }
+
   function computePosition(item, rec, w, h) {
     let nx = item.x;
     let ny = item.y;
     let flip = !!item.flipX;
+    if (hasSeq(item) && rec) {
+      const sp = computeSeqPosition(item, rec);
+      return { x: sp.nx * w, y: sp.ny * h, nx: sp.nx, ny: sp.ny, flip: sp.flip, scale: sp.scale, hidden: sp.hidden };
+    }
     if (item.path && item.path.enabled) {
       const dur = Math.max(0.5, Number(item.path.duration) || 6);
       let u = (rec.pathT / dur);
@@ -174,7 +323,7 @@ window.BBSceneAnims = (function () {
     return { left: r.left, top: r.top, width: r.width, height: r.height };
   }
 
-  function clientToNorm(clientX, clientY) {
+  function clientToNorm(clientX, clientY, unclamped) {
     if (!activeScene || !activeScene.canvas) return null;
     const cv = activeScene.canvas;
     const rect = getCanvasContentRect(cv);
@@ -190,9 +339,10 @@ window.BBSceneAnims = (function () {
         sy = pt.y;
       } catch (e) { /* fallback to buffer coords */ }
     }
+    const cl = unclamped ? (v => clampRange(v, -0.5, 1.5, 0.5)) : clamp01;
     return {
-      x: clamp01(sx / activeScene.w),
-      y: clamp01(sy / activeScene.h),
+      x: cl(sx / activeScene.w),
+      y: cl(sy / activeScene.h),
       sx,
       sy
     };
@@ -221,6 +371,21 @@ window.BBSceneAnims = (function () {
     if (!activeScene) return null;
     const list = getSceneList(activeScene.id);
     const base = baseSizeFor(activeScene.w, activeScene.h);
+    // Sequence pins of the selected item (start pin + numbered step targets)
+    if (selectedId) {
+      const sel = list.find(i => i.id === selectedId);
+      if (hasSeq(sel)) {
+        const pins = [{ x: sel.x, y: sel.y, step: -1 }, ...sel.sequence.steps.map((s, k) => ({ x: s.x, y: s.y, step: k }))];
+        let best = null, bestD = 26;
+        for (const pin of pins) {
+          const cp = normToClient(pin.x, pin.y);
+          if (!cp) continue;
+          const d = Math.hypot(clientX - cp.x, clientY - cp.y);
+          if (d <= bestD) { bestD = d; best = pin; }
+        }
+        if (best) return { type: 'seq-pin', item: sel, step: best.step };
+      }
+    }
     // First check selected item's path END handle
     if (selectedId) {
       const sel = list.find(i => i.id === selectedId);
@@ -258,6 +423,38 @@ window.BBSceneAnims = (function () {
       const pos = rec ? computePosition(item, rec, w, h) : { x: item.x * w, y: item.y * h };
       const size = base * (item.scale || 1);
       const isSel = item.id === selectedId;
+
+      if (hasSeq(item)) {
+        const pts = [{ x: item.x, y: item.y }, ...item.sequence.steps.map(s => ({ x: s.x, y: s.y }))];
+        ctx.save();
+        ctx.strokeStyle = isSel ? '#ffd77a' : 'rgba(244,223,181,0.45)';
+        ctx.lineWidth = isSel ? 2 : 1.25;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        pts.forEach((p, k) => { if (k === 0) ctx.moveTo(p.x * w, p.y * h); else ctx.lineTo(p.x * w, p.y * h); });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        pts.forEach((p, k) => {
+          const px = p.x * w, py = p.y * h;
+          const active = isSel && selectedStep === k - 1;
+          ctx.beginPath();
+          ctx.arc(px, py, isSel ? (active ? 11 : 9) : 5, 0, Math.PI * 2);
+          ctx.fillStyle = k === 0 ? '#7ad991' : (active ? '#ffd77a' : '#ff8b66');
+          ctx.fill();
+          ctx.lineWidth = active ? 3 : 1.5;
+          ctx.strokeStyle = active ? '#fff5dc' : '#1b140d';
+          ctx.stroke();
+          if (isSel) {
+            ctx.fillStyle = '#1b140d';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(k === 0 ? 'S' : String(k), px, py + 0.5);
+            ctx.textBaseline = 'alphabetic';
+          }
+        });
+        ctx.restore();
+      }
 
       if (item.path && item.path.enabled) {
         const sx = item.x * w, sy = item.y * h;
@@ -347,9 +544,12 @@ window.BBSceneAnims = (function () {
     for (const item of list) {
       const rec = getRuntime(sceneId, item);
       if (!rec) continue;
+      const seqOn = hasSeq(item);
+      if (seqOn) ensureSeq(rec, item);
       if (shouldStep && !globalPaused && !item.paused) {
+        if (seqOn) advanceSeq(rec, item, dt);
         rec.inst.update(dt);
-        if (item.path && item.path.enabled) {
+        if (!seqOn && item.path && item.path.enabled) {
           rec.pathT += dt;
         }
       }
@@ -357,8 +557,9 @@ window.BBSceneAnims = (function () {
       if (layer !== 'all' && itemLayer !== layer) continue;
 
       const pos = computePosition(item, rec, w, h);
+      if (pos.hidden) continue;
       rec.inst.flipX = pos.flip;
-      const size = base * (item.scale || 1);
+      const size = base * (pos.scale !== undefined ? pos.scale : (item.scale || 1));
       rec.inst.draw(ctx, pos.x, pos.y, size, size, { anchor: 'center' });
     }
 
@@ -407,7 +608,8 @@ window.BBSceneAnims = (function () {
       id: 'anim-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
       x: clamp01(orig.x + 0.05),
       y: clamp01(orig.y + 0.03),
-      path: orig.path ? { ...orig.path, endX: clamp01(orig.path.endX + 0.05), endY: clamp01(orig.path.endY + 0.03) } : null
+      path: orig.path ? { ...orig.path, endX: clamp01(orig.path.endX + 0.05), endY: clamp01(orig.path.endY + 0.03) } : null,
+      sequence: orig.sequence ? { ...orig.sequence, steps: orig.sequence.steps.map(s => ({ ...s, x: s.x + 0.05, y: s.y + 0.03 })) } : null
     });
     list.push(copy);
     saveDevOverrides();
@@ -447,7 +649,8 @@ window.BBSceneAnims = (function () {
     return (
       '// Shipped per-scene animation placements for The Bottle Badger.\n' +
       '// Generated from Developer Tools -> Animation Placer.\n' +
-      '// Coordinates (x, y, path.endX, path.endY) are normalized 0..1 relative to scene art size.\n' +
+      '// Coordinates (x, y, path.endX, path.endY, sequence step x/y) are normalized 0..1 relative to scene art size.\n' +
+      '// Sequence pins may sit outside 0..1 (down to -0.5 / up to 1.5) so they can start or end off-screen.\n' +
       'window.BB_SCENE_ANIMS = ' + JSON.stringify(data, null, 2) + ';\n'
     );
   }
@@ -500,6 +703,11 @@ window.BBSceneAnims = (function () {
     importData,
     getSelectedId() { return selectedId; },
     setSelectedId(id) { selectedId = id || null; },
+    restartSequence,
+    getSequenceState,
+    hasSequence: hasSeq,
+    getSelectedStep() { return selectedStep; },
+    setSelectedStep(i) { selectedStep = Number.isInteger(i) ? i : -1; },
     isGlobalPaused() { return globalPaused; },
     setGlobalPaused(v) { globalPaused = !!v; }
   };

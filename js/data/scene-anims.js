@@ -3,6 +3,32 @@
 // Coordinates (x, y, path.endX, path.endY) are normalized 0..1 relative to scene art size.
 // Scale is relative to 10% of min(sceneWidth, sceneHeight) (so scale: 1 ~= 48px on a 480px scene).
 window.BB_SCENE_ANIMS = {
+  "overworld": [
+    {
+      "id": "ow-duck-lake-sequence",
+      "anim": "duck-fly",
+      "x": -0.03,
+      "y": 0.3,
+      "scale": 0.55,
+      "flipX": false,
+      "layer": "front",
+      "fps": null,
+      "mode": null,
+      "paused": false,
+      "sequence": {
+        "enabled": true,
+        "loop": true,
+        "delayMin": 20,
+        "delayMax": 40,
+        "steps": [
+          { "anim": "duck-fly", "x": 0.0538, "y": 0.43, "duration": 5, "hold": 0, "flip": "auto", "scale": null },
+          { "anim": "duck-land-water", "x": 0.0538, "y": 0.43, "duration": 1.5, "hold": 5, "flip": "none", "scale": null },
+          { "anim": "duck-fly", "x": 0.0998, "y": -0.08, "duration": 4.5, "hold": 0, "flip": "auto", "scale": null }
+        ]
+      },
+      "path": null
+    }
+  ],
   "river-trail": [
     {
       id: "rt-duck-1",
