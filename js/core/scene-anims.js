@@ -1031,7 +1031,7 @@ window.BBSceneAnims = (function () {
     if (typeof ctx.getTransform === 'function') {
       try { matrix = ctx.getTransform(); } catch (e) {}
     }
-    if (layer === 'behind' && typeof bbDrawEntryExit === 'function') bbDrawEntryExit(ctx);
+    if (layer === 'behind' && typeof bbDrawEntryExit === 'function') bbDrawEntryExit(ctx,meta);
 
     if (sceneId === 'overworld' && overworldAway) {
       activeScene = {

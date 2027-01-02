@@ -59,7 +59,7 @@ bbBindEntryExit(cv,walkExit);
 bbMoveGameExit(btn('Leave',()=>{if(anim||document.querySelector('[data-find]'))return;if(level){let d=level>=3?doors[0]:level===2?doors[0]:doors[0];transition(d)}else{close();dumpActive=false;breweryIntro()}}),cv);
 let zb=document.createElement('button');zb.className='dig-zoom';zb.style.cssText='position:absolute;right:8px;top:8px;z-index:2';zb.innerHTML='<img src="ui-zoom.png" alt="Zoom">';zb.onclick=()=>{zoom=zoom===1?1.75:1;zb.style.boxShadow=zoom>1?'0 0 0 2px #e9bd62':''};stage.append(zb);
 function walk(a,b){return zones.some(z=>a>=z[0]&&a<=z[2]&&b>=z[1]&&b<=z[3])}
-function frame(t){if(!alive)return;try{let dt=Math.min(.05,(t-(last||t))/1000);last=t;if(!isOpen(activeVenue)){close();dumpActive=false;return}if(anim&&!anim.yardClear&&t-anim.start>=700){let p=anim.p;anim=null;finish(p)}if(!anim&&!document.querySelector('[data-find]')){let nx=x+ax*120*dt,ny=y+ay*120*dt;if(walk(nx,y))x=nx;if(walk(x,ny))y=ny;if(ax||ay)dir=Math.abs(ax)>Math.abs(ay)?ax>0?'east':'west':ay>0?'south':'north';if(walkExit(x,y,!!(ax||ay)))return;}ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#090806';ctx.fillRect(0,0,600,480);let cx=Math.max(0,Math.min(600-600/zoom,x-300/zoom)),cy=Math.max(0,Math.min(480-480/zoom,y-240/zoom));ctx.setTransform(zoom,0,0,zoom,-cx*zoom,-cy*zoom);draw(maps[level],0,0,600,480);if(level===1)draw('brewery-upper-floor.png',45,0,510,390);for(let p of spots)if(barnState[p.id]?.revealed)draw('brewery-searched-rubble.png',p.x-35,p.y-35,70,42);let objects=spots.map(p=>({y:p.y,paint:()=>{let st=barnState[p.id]||{};if(!st.revealed)draw('brewery-'+p.type+'.png',p.x-35,p.y-35,70,42);if(st.item&&!st.done)draw(st.item.image,p.x-10,p.y-30,20,30)}}));objects.push({y,paint:()=>{ctx.save();if(level===0&&x>=75&&x<=125&&y>=275&&y<=390){ctx.globalAlpha=Math.max(.15,Math.min(1,Math.abs(y-330)/55))}if(anim&&anim.bb){let bb=anim.bb;bb.update(dt);bbScaledPlayerArt(ctx,x,y,()=>bb.draw(ctx,x,y,0,67,{anchor:'bottom-center'}));}else draw('player-'+(anim?'brush':'idle')+'-'+dir+'.png',x-22,y-60,44,60);ctx.restore()}});if(level===6&&!barnState['brewery-yard-clear']?.done){let n=barnState['brewery-yard-clear']?.count||0;objects.push({y:290,paint:()=>{if(n<1)draw('privy-bush-1.png',295,205,95,90);if(n<2)draw('privy-tree-2.png',335,145,85,145);if(n<3)draw('privy-bush-2.png',345,220,80,70)}})}if(typeof BBSceneAnims!=='undefined')BBSceneAnims.draw('brewery-'+level,'behind',ctx,dt,{w:600,h:480,canvas:cv,label:'Brewery #' + level});objects.sort((a,b)=>a.y-b.y).forEach(o=>o.paint());if(typeof BBSceneAnims!=='undefined')BBSceneAnims.draw('brewery-'+level,'front',ctx,dt,{w:600,h:480,canvas:cv,label:'Brewery #' + level});if(dark||level===0){let lit=hasLight(),g=ctx.createRadialGradient(x,y-25,lit?25:0,x,y-25,lit?155:90);g.addColorStop(0,dark&&!lit?'rgba(0,0,0,.98)':'rgba(0,0,0,.03)');g.addColorStop(1,dark?'rgba(0,0,0,.98)':'rgba(0,0,0,.38)');ctx.fillStyle=g;ctx.fillRect(0,0,600,480)}if(dark&&hasLight()){for(let q of doors){if(Math.hypot(q[0]-x,q[1]-y)>135)continue;ctx.save();ctx.strokeStyle='#e9bd62';ctx.fillStyle='#ffe0a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(q[0],q[1],8,0,Math.PI*2);ctx.stroke();ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=4;ctx.fillText(q[3],q[0],q[1]-13);ctx.restore()}}pitNear=level===6?yardPits.findIndex(q=>Math.hypot(x-q[0],y-q[1])<25):-1;if(pitNear>=0){let id='brewery-soft-'+pitNear;if(!barnState[id]){barnState[id]={done:true};save()}note='The ground feels a little soft here and dips in.'}probePit.style.display=pitNear>=0?'':'none';let p=near(),d=door();for(let v of roomDoors)v.b.style.display=!anim&&Math.hypot(v.d[0]-x,v.d[1]-y)<90?'':'none';action.setAttribute('aria-label',d&&!dark?d[3]:anim?'Searching':p&&barnState[p.id]?.revealed?'Collect find':'Search');action.title=action.getAttribute('aria-label');if(pitNear<0&&d&&!dark&&!anim&&!note.startsWith('A charged')&&!note.startsWith('Too tired')){note=level===6&&d[2]===2&&!barnState['brewery-yard-clear']?.done?'Clear overgrowth ('+(barnState['brewery-yard-clear']?.count||0)+'/3)':d[3]+' — press search';}let icon=d&&!dark?(level===6&&d[2]===2&&!barnState['brewery-yard-clear']?.done?'ui-hedge-cutters.png':'ui-zoom.png'):p&&barnState[p.id]?.revealed?'ui-collection.png':'ui-search.png';if(action.dataset.breweryIcon!==icon){action.dataset.breweryIcon=icon;action.innerHTML='<img src="'+icon+'" alt="" style="width:48px;height:48px;object-fit:contain">';}action.disabled=!!anim;doorBtn.style.display=level===6||d?'':'none';if(dark&&d){doorBtn.style.border='1px solid #e9bd62';doorBtn.style.color='#ffe0a0'}doorBtn.style.padding='8px';doorBtn.style.fontSize='12px';let doorLabel=level===6?(!barnState['brewery-yard-clear']?.done?'Clear entrance ('+(barnState['brewery-yard-clear']?.count||0)+'/3)':'Enter cellar'):d?.[3];if(doorLabel&&doorBtn.textContent!==doorLabel)doorBtn.textContent=doorLabel;if(!light.querySelector('img'))light.innerHTML='<img src="ui-flashlight.png" alt="Flashlight" style="width:48px;height:48px;object-fit:contain">';light.style.boxShadow=hasLight()?'0 0 0 2px #e9bd62':'';paintDigMeters(head,privyEnergy,'Brewery — '+names[level]+' | '+note,null,bottles,dark);requestAnimationFrame(frame)}catch(e){note=e.message;head.textContent='Brewery error: '+e.message;console.error(e)}}requestAnimationFrame(frame)
+function frame(t){if(!alive)return;try{let dt=Math.min(.05,(t-(last||t))/1000);last=t;if(!isOpen(activeVenue)){close();dumpActive=false;return}if(anim&&!anim.yardClear&&t-anim.start>=700){let p=anim.p;anim=null;finish(p)}if(!anim&&!document.querySelector('[data-find]')){let breweryWalk=bbSceneWalkFactor('brewery-'+level,zoom),nx=x+ax*120*breweryWalk*dt,ny=y+ay*120*breweryWalk*dt;if(walk(nx,y))x=nx;if(walk(x,ny))y=ny;if(ax||ay)dir=Math.abs(ax)>Math.abs(ay)?ax>0?'east':'west':ay>0?'south':'north';if(walkExit(x,y,!!(ax||ay)))return;}ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#090806';ctx.fillRect(0,0,600,480);let cx=Math.max(0,Math.min(600-600/zoom,x-300/zoom)),cy=Math.max(0,Math.min(480-480/zoom,y-240/zoom));ctx.setTransform(zoom,0,0,zoom,-cx*zoom,-cy*zoom);draw(maps[level],0,0,600,480);if(level===1)draw('brewery-upper-floor.png',45,0,510,390);for(let p of spots)if(barnState[p.id]?.revealed)draw('brewery-searched-rubble.png',p.x-35,p.y-35,70,42);let objects=spots.map(p=>({y:p.y,paint:()=>{let st=barnState[p.id]||{};if(!st.revealed)draw('brewery-'+p.type+'.png',p.x-35,p.y-35,70,42);if(st.item&&!st.done)draw(st.item.image,p.x-10,p.y-30,20,30)}}));objects.push({y,paint:()=>{ctx.save();if(level===0&&x>=75&&x<=125&&y>=275&&y<=390){ctx.globalAlpha=Math.max(.15,Math.min(1,Math.abs(y-330)/55))}if(anim&&anim.bb){let bb=anim.bb;bb.update(dt);bbScaledPlayerArt(ctx,x,y,()=>bb.draw(ctx,x,y,0,67,{anchor:'bottom-center'}));}else draw('player-'+(anim?'brush':'idle')+'-'+dir+'.png',x-22,y-60,44,60);ctx.restore()}});if(level===6&&!barnState['brewery-yard-clear']?.done){let n=barnState['brewery-yard-clear']?.count||0;objects.push({y:290,paint:()=>{if(n<1)draw('privy-bush-1.png',295,205,95,90);if(n<2)draw('privy-tree-2.png',335,145,85,145);if(n<3)draw('privy-bush-2.png',345,220,80,70)}})}if(typeof BBSceneAnims!=='undefined')BBSceneAnims.draw('brewery-'+level,'behind',ctx,dt,{w:600,h:480,canvas:cv,label:'Brewery #' + level});objects.sort((a,b)=>a.y-b.y).forEach(o=>o.paint());if(typeof BBSceneAnims!=='undefined')BBSceneAnims.draw('brewery-'+level,'front',ctx,dt,{w:600,h:480,canvas:cv,label:'Brewery #' + level});if(dark||level===0){let lit=hasLight(),g=ctx.createRadialGradient(x,y-25,lit?25:0,x,y-25,lit?155:90);g.addColorStop(0,dark&&!lit?'rgba(0,0,0,.98)':'rgba(0,0,0,.03)');g.addColorStop(1,dark?'rgba(0,0,0,.98)':'rgba(0,0,0,.38)');ctx.fillStyle=g;ctx.fillRect(0,0,600,480)}if(dark&&hasLight()){for(let q of doors){if(Math.hypot(q[0]-x,q[1]-y)>135)continue;ctx.save();ctx.strokeStyle='#e9bd62';ctx.fillStyle='#ffe0a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(q[0],q[1],8,0,Math.PI*2);ctx.stroke();ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=4;ctx.fillText(q[3],q[0],q[1]-13);ctx.restore()}}pitNear=level===6?yardPits.findIndex(q=>Math.hypot(x-q[0],y-q[1])<25):-1;if(pitNear>=0){let id='brewery-soft-'+pitNear;if(!barnState[id]){barnState[id]={done:true};save()}note='The ground feels a little soft here and dips in.'}probePit.style.display=pitNear>=0?'':'none';let p=near(),d=door();for(let v of roomDoors)v.b.style.display=!anim&&Math.hypot(v.d[0]-x,v.d[1]-y)<90?'':'none';action.setAttribute('aria-label',d&&!dark?d[3]:anim?'Searching':p&&barnState[p.id]?.revealed?'Collect find':'Search');action.title=action.getAttribute('aria-label');if(pitNear<0&&d&&!dark&&!anim&&!note.startsWith('A charged')&&!note.startsWith('Too tired')){note=level===6&&d[2]===2&&!barnState['brewery-yard-clear']?.done?'Clear overgrowth ('+(barnState['brewery-yard-clear']?.count||0)+'/3)':d[3]+' — press search';}let icon=d&&!dark?(level===6&&d[2]===2&&!barnState['brewery-yard-clear']?.done?'ui-hedge-cutters.png':'ui-zoom.png'):p&&barnState[p.id]?.revealed?'ui-collection.png':'ui-search.png';if(action.dataset.breweryIcon!==icon){action.dataset.breweryIcon=icon;action.innerHTML='<img src="'+icon+'" alt="" style="width:48px;height:48px;object-fit:contain">';}action.disabled=!!anim;doorBtn.style.display=level===6||d?'':'none';if(dark&&d){doorBtn.style.border='1px solid #e9bd62';doorBtn.style.color='#ffe0a0'}doorBtn.style.padding='8px';doorBtn.style.fontSize='12px';let doorLabel=level===6?(!barnState['brewery-yard-clear']?.done?'Clear entrance ('+(barnState['brewery-yard-clear']?.count||0)+'/3)':'Enter cellar'):d?.[3];if(doorLabel&&doorBtn.textContent!==doorLabel)doorBtn.textContent=doorLabel;if(!light.querySelector('img'))light.innerHTML='<img src="ui-flashlight.png" alt="Flashlight" style="width:48px;height:48px;object-fit:contain">';light.style.boxShadow=hasLight()?'0 0 0 2px #e9bd62':'';paintDigMeters(head,privyEnergy,'Brewery — '+names[level]+' | '+note,null,bottles,dark);requestAnimationFrame(frame)}catch(e){note=e.message;head.textContent='Brewery error: '+e.message;console.error(e)}}requestAnimationFrame(frame)
 }
 const bbEntryExitCanvases=new WeakMap();
 function bbWalkExit(x0,y0,leave){
@@ -92,51 +92,55 @@ function bbBindEntryExit(canvas,check,enabled=null){
  canvas.dataset.bbEntryY=String(check.entry.y);
  return check;
 }
-function bbDrawEntryMarker(ctx,x,y,dir){
- ctx.save();
- const t=ctx.getTransform();
- const pt=t.transformPoint(new DOMPoint(x,y));
- const c=ctx.canvas;
+function bbDrawEntryMarker(ctx,x,y,dir,world=null){
+ const t=ctx.getTransform(),c=ctx.canvas;
+ let edge=dir||'bottom',mxWorld=x,myWorld=y;
+ if(world){
+  const W=world.w,H=world.h;
+  const dist={left:x/W,right:(W-x)/W,top:y/H,bottom:(H-y)/H};
+  if(!dir){
+   let best=Infinity;
+   for(const [name,d] of Object.entries(dist)){if(d<best){best=d;edge=name;}}
+  }
+  const inset=20;
+  mxWorld=Math.max(inset,Math.min(W-inset,x));
+  myWorld=Math.max(inset,Math.min(H-inset,y));
+  if(edge==='left')mxWorld=inset;
+  else if(edge==='right')mxWorld=W-inset;
+  else if(edge==='top')myWorld=inset;
+  else myWorld=H-inset;
+ }
+ const pt=t.transformPoint(new DOMPoint(mxWorld,myWorld));
+ if(!Number.isFinite(pt.x)||!Number.isFinite(pt.y)||pt.x<0||pt.y<0||pt.x>c.width||pt.y>c.height)return;
  const r=c.getBoundingClientRect();
  const css=r.width&&c.width?r.width/c.width:1;
  const k=1/Math.max(.01,css);
- const W=c.width,H=c.height;
- const dist={left:pt.x,right:W-pt.x,top:pt.y,bottom:H-pt.y};
- let edge=dir;
- if(!edge){
-  edge='bottom';
-  let best=Infinity;
-  for(const [name,d] of Object.entries(dist)){if(d<best){best=d;edge=name;}}
- }
- const inset=16*k;
- let mx=pt.x,my=pt.y,angle=0;
- if(edge==='left'){mx=inset;my=Math.max(18*k,Math.min(H-18*k,pt.y));angle=Math.PI;}
- else if(edge==='right'){mx=W-inset;my=Math.max(18*k,Math.min(H-18*k,pt.y));angle=0;}
- else if(edge==='top'){my=inset;mx=Math.max(18*k,Math.min(W-18*k,pt.x));angle=-Math.PI/2;}
- else {my=H-inset;mx=Math.max(18*k,Math.min(W-18*k,pt.x));angle=Math.PI/2;}
+ const vector=edge==='left'?[-1,0]:edge==='right'?[1,0]:edge==='top'?[0,-1]:[0,1];
+ const angle=Math.atan2(t.b*vector[0]+t.d*vector[1],t.a*vector[0]+t.c*vector[1]);
  const pulse=.62+.18*Math.sin(performance.now()/520);
- ctx.setTransform(k,0,0,k,mx,my);
- ctx.rotate(angle);
- ctx.globalAlpha=pulse;
- ctx.lineCap='round';
- ctx.lineJoin='round';
- ctx.beginPath();
- ctx.moveTo(-7,-6);
- ctx.lineTo(5,0);
- ctx.lineTo(-7,6);
- ctx.strokeStyle='rgba(32,22,12,.55)';
- ctx.lineWidth=4.2;
- ctx.stroke();
- ctx.strokeStyle='rgba(255,236,196,.95)';
- ctx.lineWidth=2.2;
- ctx.stroke();
- ctx.restore();
+ ctx.save();
+ try{
+  ctx.setTransform(k,0,0,k,pt.x,pt.y);
+  ctx.rotate(angle);
+  ctx.globalAlpha=pulse;
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();ctx.moveTo(-7,-6);ctx.lineTo(5,0);ctx.lineTo(-7,6);
+  ctx.strokeStyle='rgba(32,22,12,.55)';ctx.lineWidth=4.2;ctx.stroke();
+  ctx.strokeStyle='rgba(255,236,196,.95)';ctx.lineWidth=2.2;ctx.stroke();
+ }finally{ctx.restore();}
 }
-function bbDrawEntryExit(ctx){
+function bbDrawEntryExit(ctx,meta=null){
  if(!ctx||!ctx.canvas)return;
  const check=bbEntryExitCanvases.get(ctx.canvas);
  if(!check||!check.enabled())return;
  if(check.draw){check.draw(ctx);return;}
- bbDrawEntryMarker(ctx,check.entry.x,check.entry.y);
+ let world=meta&&meta.w>0&&meta.h>0?{w:meta.w,h:meta.h}:null;
+ const id=ctx.canvas.dataset.bbPlayerScene;
+ if(id==='field')world={w:660,h:480};
+ if(!world){
+  const def=typeof bbPlayerScenes!=='undefined'?bbPlayerScenes[id]:null;
+  world=def?{w:def.w,h:def.h}:{w:ctx.canvas.width,h:ctx.canvas.height};
+ }
+ bbDrawEntryMarker(ctx,check.entry.x,check.entry.y,undefined,world);
 }
 function bbMoveGameExit(button,canvas){let root=canvas.parentElement;while(root.parentElement&&root.parentElement!==document.body)root=root.parentElement;if(root===document.body)return button;let row=root.querySelector(':scope > .bb-exit-row');if(!row){row=document.createElement('div');row.className='bb-exit-row';row.style.cssText='display:flex;justify-content:flex-end;flex:none;padding:4px 12px 0;';root.prepend(row)}button.dataset.fixedIcon='1';button.classList.remove('bb-icon');button.classList.add('dig-zoom');button.setAttribute('aria-label','Leave');button.title='Leave';button.innerHTML='<img src="ui-exit.webp" alt="Leave">';button.style.cssText='position:static;width:52px;height:44px;padding:0;border:0;background:transparent;flex:none';row.append(button);return button}

@@ -30,7 +30,7 @@ function bbCreatePoleBird(options){
   const frac=crossarm[info.variant]||.13;
   return {x:center,y:p.y-info.height+info.height*frac+1};
  }
- const b={state:'ground',x:ground.x,y:ground.y,pole:null,start:performance.now(),frame:'perch'};
+ const b={state:'ground',x:ground.x,y:ground.y,pole:null,home:home,start:performance.now(),frame:'perch'};
  let lastPlayer={x:options.player.x,y:options.player.y};
  let from=null,awayStart=null;
 
@@ -44,18 +44,14 @@ function bbCreatePoleBird(options){
  }
  function climb(p){
   if(!p||b.state==='away'||b.state==='gone')return;
-  if((b.state==='perched'||b.state==='toPole')&&b.pole===p){
-   b.state='away';b.start=performance.now();from={x:b.x,y:b.y};awayStart=null;
-  }else if(b.state==='ground'){
-   // A successful climb places the player at the pole.
-   if(nearest(poles)===p&&Math.hypot(p.x-b.x,p.y-b.y)<=100*scale){
-    b.pole=p;b.state='away';b.start=performance.now();from={x:b.x,y:b.y};awayStart=null;
-   }else if(nearest(poles)===p){
-    takeOff(performance.now());
-   }
+  const nearby=nearest(poles);
+  const samePole=(b.state==='perched'||b.state==='toPole')?b.pole===p:(b.pole===p||b.home===p||nearby===p);
+  // Only the bird changes state. The scene owns the player's climbing action.
+  if(samePole){
+   b.pole=p;b.state='away';b.start=performance.now();from={x:b.x,y:b.y};awayStart=null;
   }
  }
- function draw(ctx,player,canMove=true){
+ function drawBird(ctx,player,canMove=true){
   if(b.state==='gone')return;
   const now=performance.now();
   const moved=Math.hypot(player.x-lastPlayer.x,player.y-lastPlayer.y)>.05;
@@ -88,20 +84,24 @@ function bbCreatePoleBird(options){
   const ready=im.complete&&im.naturalWidth;
 
   if(b.state==='away'){
-   const tr=ctx.getTransform();
-   if(!awayStart){
-    awayStart={x:tr.a*from.x+tr.c*from.y+tr.e,y:tr.b*from.x+tr.d*from.y+tr.f};
-   }
    const q=Math.min(1,elapsed/1200);
-   const sw=w*Math.abs(tr.a),sh=h*Math.abs(tr.d);
-   const sx=awayStart.x+(q*65*Math.abs(tr.a)*scale)*(awayStart.x>ctx.canvas.width*.65?-1:1);
-   const sy=awayStart.y+(-sh-8-awayStart.y)*(q*q*.35+q*.65);
+   if(!awayStart){
+    const tr=ctx.getTransform();
+    const screenX=tr.a*from.x+tr.c*from.y+tr.e;
+    awayStart={direction:screenX>ctx.canvas.width*.65?-1:1};
+   }
+   const bx=from.x+q*65*scale*awayStart.direction;
+   const by=from.y-q*(Math.max(120,from.y-(b.pole?b.pole.y-220:from.y-180)));
    const bob=Math.sin(elapsed/65)*2*scale;
-   b.x=(sx-tr.e)/(tr.a||1);b.y=(sy+bob-tr.f)/(tr.d||1);
-   if(q>=1||sy+bob<0){b.state='gone';return;}
+   b.x=bx;b.y=by+bob;
+   const tr=ctx.getTransform(),screenY=tr.b*bx+tr.d*b.y+tr.f;
+   if(q>=1||screenY<0){b.state='gone';return;}
    if(ready){
-    ctx.save();ctx.setTransform(1,0,0,1,0,0);
-    ctx.drawImage(im,sx-sw/2,sy+bob-sh,sw,sh);ctx.restore();
+    ctx.save();
+    ctx.translate(b.x,b.y);
+    if(awayStart.direction<0)ctx.scale(-1,1);
+    ctx.drawImage(im,-w/2,-h,w,h);
+    ctx.restore();
    }
    return;
   }
@@ -117,5 +117,13 @@ function bbCreatePoleBird(options){
   ctx.drawImage(im,-w/2,-h,w,h);
   ctx.restore();
  }
+ function draw(ctx,player,canMove=true){
+  if(b.state==='gone')return;
+  ctx.save();
+  try{drawBird(ctx,player,canMove);}
+  catch(e){b.state='gone';console.warn('Pole bird stopped:',e);}
+  finally{ctx.restore();}
+ }
  return {state:b,draw,climb,perch};
+
 }
