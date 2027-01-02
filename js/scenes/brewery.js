@@ -92,34 +92,44 @@ function bbBindEntryExit(canvas,check,enabled=null){
  canvas.dataset.bbEntryY=String(check.entry.y);
  return check;
 }
-function bbDrawEntryMarker(ctx,x,y){
+function bbDrawEntryMarker(ctx,x,y,dir){
  ctx.save();
  const t=ctx.getTransform();
  const pt=t.transformPoint(new DOMPoint(x,y));
- const c=ctx.canvas,r=c.getBoundingClientRect();
+ const c=ctx.canvas;
+ const r=c.getBoundingClientRect();
  const css=r.width&&c.width?r.width/c.width:1;
- // Keep the trail marker readable at every camera zoom.
  const k=1/Math.max(.01,css);
- // Keep the marker readable when the entrance is close to a canvas edge.
- let mx=pt.x,my=pt.y;
- if(mx>=-20*k&&mx<=c.width+20*k)mx=Math.max(22*k,Math.min(c.width-33*k,mx));
- if(my>=-20*k&&my<=c.height+20*k)my=Math.max(34*k,Math.min(c.height-11*k,my));
+ const W=c.width,H=c.height;
+ const dist={left:pt.x,right:W-pt.x,top:pt.y,bottom:H-pt.y};
+ let edge=dir;
+ if(!edge){
+  edge='bottom';
+  let best=Infinity;
+  for(const [name,d] of Object.entries(dist)){if(d<best){best=d;edge=name;}}
+ }
+ const inset=16*k;
+ let mx=pt.x,my=pt.y,angle=0;
+ if(edge==='left'){mx=inset;my=Math.max(18*k,Math.min(H-18*k,pt.y));angle=Math.PI;}
+ else if(edge==='right'){mx=W-inset;my=Math.max(18*k,Math.min(H-18*k,pt.y));angle=0;}
+ else if(edge==='top'){my=inset;mx=Math.max(18*k,Math.min(W-18*k,pt.x));angle=-Math.PI/2;}
+ else {my=H-inset;mx=Math.max(18*k,Math.min(W-18*k,pt.x));angle=Math.PI/2;}
+ const pulse=.62+.18*Math.sin(performance.now()/520);
  ctx.setTransform(k,0,0,k,mx,my);
- ctx.fillStyle='rgba(48,32,19,.72)';ctx.strokeStyle='#f1d69d';ctx.lineWidth=2;
- ctx.beginPath();ctx.ellipse(0,0,19,8,0,0,Math.PI*2);ctx.fill();ctx.stroke();
- ctx.strokeStyle='#d8b77c';ctx.lineWidth=1;
- ctx.beginPath();ctx.ellipse(0,0,14,5,0,0,Math.PI*2);ctx.stroke();
-
- // Small wooden trail sign beside the entrance.
- ctx.translate(17,-1);
- ctx.fillStyle='#49301d';ctx.strokeStyle='#e0c292';ctx.lineWidth=1.2;
- ctx.fillRect(-2.5,-27,5,27);ctx.strokeRect(-2.5,-27,5,27);
- ctx.beginPath();ctx.moveTo(-17,-22);ctx.lineTo(-8,-31);ctx.lineTo(13,-31);
- ctx.lineTo(13,-13);ctx.lineTo(-8,-13);ctx.closePath();
- ctx.fillStyle='#79502d';ctx.fill();ctx.strokeStyle='#f4dfb5';ctx.lineWidth=1.8;ctx.stroke();
- ctx.beginPath();ctx.moveTo(7,-22);ctx.lineTo(-8,-22);ctx.moveTo(-3,-27);
- ctx.lineTo(-8,-22);ctx.lineTo(-3,-17);
- ctx.strokeStyle='#ffe9ba';ctx.lineWidth=2.2;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+ ctx.rotate(angle);
+ ctx.globalAlpha=pulse;
+ ctx.lineCap='round';
+ ctx.lineJoin='round';
+ ctx.beginPath();
+ ctx.moveTo(-7,-6);
+ ctx.lineTo(5,0);
+ ctx.lineTo(-7,6);
+ ctx.strokeStyle='rgba(32,22,12,.55)';
+ ctx.lineWidth=4.2;
+ ctx.stroke();
+ ctx.strokeStyle='rgba(255,236,196,.95)';
+ ctx.lineWidth=2.2;
+ ctx.stroke();
  ctx.restore();
 }
 function bbDrawEntryExit(ctx){
