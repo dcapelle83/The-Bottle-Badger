@@ -54,7 +54,7 @@ const bbShopLayouts={
 };
 
 function bbShopEditMap(){
- try{return JSON.parse(localStorage.getItem('bb-dev-scene-layout-v1')||'{}')}catch(e){return {}}
+ try{return typeof developerMode!=='undefined'&&developerMode?JSON.parse(localStorage.getItem('bb-dev-scene-layout-v1')||'{}'):{}}catch(e){return {}}
 }
 function bbShopValue(scene,key,base){
  const mem=typeof window.bbDevSceneEdits==='function'?window.bbDevSceneEdits():null;

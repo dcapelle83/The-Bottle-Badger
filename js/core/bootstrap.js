@@ -7,6 +7,7 @@ function repairTree(o){if(!o||typeof o!=='object')return;if(o.image)repairCollec
 for(let o of [bottles,storage,shelves,windowItems,wallItems,catalog,antiqueStock,churchState,railState,riverState,quarryState,privySites])repairTree(o);catalog=Object.fromEntries(Object.values(catalog).map(item=>[item.id,item]));let freshGame=false;try{freshGame=!localStorage.getItem(activeSaveKey)&&!saveBlocked;localStorage.removeItem(activeNewGameKey)}catch(e){}if(freshGame)seedGrandpa();if(developerMode&&freshGame){cash=1000;fuel=100;gear=true;flashlight=true;lightCharge=100;lightOn=true;spareCells=5;bag=26;ropeOwned=true;trowelOwned=true;gloves=true;riverFlooded=false;if(story)story.permission=true;fieldWork.done=true;}collectorRecord.zoneVersion=1;if(freshGame)save();collectorReady=true;if(typeof BBSceneAnims!=='undefined'&&BBSceneAnims.resetPlayback)BBSceneAnims.resetPlayback();titleScreen(freshGame);
 function panelButton(box,label,fn){let b=document.createElement('button');b.className='bb-menu-button';b.textContent=label;b.onclick=fn;box.append(b);return b}
 function bbActivateSlot(slot){
+ if(slot==='dev'&&!developerMode)return;
  if(typeof BBSceneAnims!=='undefined'&&BBSceneAnims.resetPlayback)BBSceneAnims.resetPlayback();
  if(slot!=='dev'&&!bbIsNormalSlot(slot))throw Error('Unknown save slot');
  if(bbIsNormalSlot(activeSaveSlot))localStorage.setItem('badger-previous-normal-slot',String(activeSaveSlot));
@@ -15,6 +16,7 @@ function bbActivateSlot(slot){
 }
 function switchBetaSlot(slot,skipSave=false){
  if(slot===activeSaveSlot)return;
+ if(slot==='dev'&&!developerMode)return;
  try{
   if(!skipSave&&!saveBlocked){
    backupSave(activeSaveKey,true);
@@ -47,8 +49,8 @@ function bbSaveSlotsPanel(){
    panelButton(confirmBox,'Start new game in Slot '+slot,()=>switchBetaSlot(slot));
   });
  }
- if(!developerMode&&BETA_TOOLS)panelButton(box,'Developer Start',()=>switchBetaSlot('dev'));
-}function recoveryPanel(){let box=mapPanel('Recover a save');for(let slot of [1,2,3,...(BETA_TOOLS?['dev']:[])]){let key=saveKeyFor(slot);for(let i=1;i<=3;i++){let raw=localStorage.getItem(key+'-backup-'+i);if(!validSave(raw))continue;let a=JSON.parse(raw);panelButton(box,'Slot '+slot+' backup '+i+' · Day '+a.day+' · '+money(a.cash),()=>{return bbDialog.run(async()=>{if(!await bbDialog.confirm('Restore this backup?',{"okText":"Restore","cancelText":"Cancel","danger":true}))return;try{let current=localStorage.getItem(key);if(current)localStorage.setItem(key+'-before-restore',current);localStorage.setItem(key,raw);if(typeof BBSceneAnims!=='undefined'&&BBSceneAnims.resetPlayback)BBSceneAnims.resetPlayback();localStorage.setItem('badger-active-slot',String(slot));location.replace(bbCleanGameUrl())}catch(e){bbDialog.alert(e.message)}});})}}}
+
+}function recoveryPanel(){let box=mapPanel('Recover a save');for(let slot of [1,2,3,...(developerMode?['dev']:[])]){let key=saveKeyFor(slot);for(let i=1;i<=3;i++){let raw=localStorage.getItem(key+'-backup-'+i);if(!validSave(raw))continue;let a=JSON.parse(raw);panelButton(box,'Slot '+slot+' backup '+i+' · Day '+a.day+' · '+money(a.cash),()=>{return bbDialog.run(async()=>{if(!await bbDialog.confirm('Restore this backup?',{"okText":"Restore","cancelText":"Cancel","danger":true}))return;try{let current=localStorage.getItem(key);if(current)localStorage.setItem(key+'-before-restore',current);localStorage.setItem(key,raw);if(typeof BBSceneAnims!=='undefined'&&BBSceneAnims.resetPlayback)BBSceneAnims.resetPlayback();localStorage.setItem('badger-active-slot',String(slot));location.replace(bbCleanGameUrl())}catch(e){bbDialog.alert(e.message)}});})}}}
 
 mapIcon('Main menu','Bottle-Badger-icon%20.webp',()=>{save();titleScreen()});mapIcon('Wallet','ui-wallet.png',()=>{let old=document.getElementById('bb-wallet-pop');if(old){old.remove();return}let pop=document.createElement('div');pop.id='bb-wallet-pop';pop.style.cssText='position:fixed;top:58px;right:8px;width:min(260px,calc(100vw - 16px));z-index:35;color:#fff1d0;text-shadow:0 1px 3px #000;pointer-events:none';let row=hud.querySelector('.bb-money');if(row)pop.append(row.cloneNode(true));document.body.append(pop);function dismiss(e){if(!pop.isConnected||!e.target.closest('[aria-label="Wallet"]')){pop.remove();document.removeEventListener('pointerdown',dismiss,true)}}document.addEventListener('pointerdown',dismiss,true)});for(let b of [ib,keyBtn,zoomBtn,lightBtnMap])mapToolbar.append(b);
 

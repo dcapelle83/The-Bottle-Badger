@@ -3,9 +3,10 @@ let bbBreweryYardReturn=[270,390];
 const bbBreweryPrivyDefaults=[[3,3],[7,6]];
 function bbBreweryLayout(){
  try{
-  const all=typeof window.bbDevSceneEdits==='function'&&typeof developerMode!=='undefined'&&developerMode
-   ?window.bbDevSceneEdits():JSON.parse(localStorage.getItem('bb-dev-scene-layout-v1')||'{}');
-  return all?.['brewery-privy-yard']||{};
+  const base=(typeof bbSceneDefaults!=='undefined'&&bbSceneDefaults['brewery-privy-yard'])||{};
+  if(typeof window.bbDevSceneEdits==='function'&&typeof developerMode!=='undefined'&&developerMode)
+   return {...base,...(window.bbDevSceneEdits()?.['brewery-privy-yard']||{})};
+  return {...base};
  }catch(e){return {};}
 }
 function bbBreweryPrivyPosition(i,layout=bbBreweryLayout()){

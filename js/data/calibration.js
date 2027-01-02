@@ -1,4 +1,4 @@
-const bbCalKey='bb-character-calibration-v1';const bbCalDefaults={"walk":{"scale":1.15,"sequences":{"side":[1,2,4,6],"front":[3,3,2,4],"back":[1,-1,2,6]}},"idle":{"scale":1.08},"dig":{"sequences":{"side":[1,2,3,4]},"scale":1.04},"rake":{"scale":1.09,"sequences":{"side":[1,2,3,4]}},"trowel":{"scale":1.03},"climb":{"scale":1.61,"sequences":{"side":[1,3,2],"back":[1,2,3]}},"wade":{"scale":1},"fish":{"scale":1,"sequences":{"side":[1,2,3,4,5,6],"front":[1,2,3,4],"back":[1,2,3,4]}},"search":{"scale":1},"flashlight":{"scale":1.05},"lantern":{"scale":1.07},"probe":{"scale":1.41}};function bbCalMerge(a,b){let c={...a};for(let [k,v] of Object.entries(b||{}))c[k]=v&&typeof v==='object'&&!Array.isArray(v)?bbCalMerge(c[k]||{},v):v;return c}let bbCal=bbCalMerge({},bbCalDefaults);try{bbCal=bbCalMerge(bbCal,JSON.parse(localStorage.getItem(bbCalKey)||'{}'));if(!localStorage.getItem('bb-cal-fish-back-v3')){bbCal.fish=bbCalMerge(bbCal.fish,bbCalDefaults.fish);bbCal.walk.sequences.back=bbCalDefaults.walk.sequences.back.slice();localStorage.setItem(bbCalKey,JSON.stringify(bbCal));localStorage.setItem('bb-cal-fish-back-v3','1')}if(!localStorage.getItem('bb-cal-fish-search-v5')){bbCal.fish=JSON.parse(JSON.stringify(bbCalDefaults.fish));bbCal.wade=JSON.parse(JSON.stringify(bbCalDefaults.wade));bbCal.search=JSON.parse(JSON.stringify(bbCalDefaults.search));localStorage.setItem(bbCalKey,JSON.stringify(bbCal));localStorage.setItem('bb-cal-fish-search-v5','1')}if(!localStorage.getItem('bb-cal-probe-v4')){bbCal.probe={...bbCal.probe,scale:1.41};localStorage.setItem(bbCalKey,JSON.stringify(bbCal));localStorage.setItem('bb-cal-probe-v4','1')}}catch(e){}
+const bbCalKey='bb-character-calibration-v1';const bbCalDefaults={"walk":{"scale":1.15,"sequences":{"side":[1,2,4,6],"front":[3,3,2,4],"back":[1,-1,2,6]}},"idle":{"scale":1.08},"dig":{"sequences":{"side":[1,2,3,4]},"scale":1.04},"rake":{"scale":1.09,"sequences":{"side":[1,2,3,4]}},"trowel":{"scale":1.03},"climb":{"scale":1.61,"sequences":{"side":[1,3,2],"back":[1,2,3]}},"wade":{"scale":1},"fish":{"scale":1,"sequences":{"side":[1,2,3,4,5,6],"front":[1,2,3,4],"back":[1,2,3,4]}},"search":{"scale":1},"flashlight":{"scale":1.05},"lantern":{"scale":1.07},"probe":{"scale":1.41}};function bbCalMerge(a,b){let c={...a};for(let [k,v] of Object.entries(b||{}))c[k]=v&&typeof v==='object'&&!Array.isArray(v)?bbCalMerge(c[k]||{},v):v;return c}let bbCal=bbCalMerge({},bbCalDefaults);try{if(typeof developerMode!=='undefined'&&developerMode){bbCal=bbCalMerge(bbCal,JSON.parse(localStorage.getItem(bbCalKey)||'{}'));if(!localStorage.getItem('bb-cal-fish-back-v3')){bbCal.fish=bbCalMerge(bbCal.fish,bbCalDefaults.fish);bbCal.walk.sequences.back=bbCalDefaults.walk.sequences.back.slice();localStorage.setItem(bbCalKey,JSON.stringify(bbCal));localStorage.setItem('bb-cal-fish-back-v3','1')}if(!localStorage.getItem('bb-cal-fish-search-v5')){bbCal.fish=JSON.parse(JSON.stringify(bbCalDefaults.fish));bbCal.wade=JSON.parse(JSON.stringify(bbCalDefaults.wade));bbCal.search=JSON.parse(JSON.stringify(bbCalDefaults.search));localStorage.setItem(bbCalKey,JSON.stringify(bbCal));localStorage.setItem('bb-cal-fish-search-v5','1')}if(!localStorage.getItem('bb-cal-probe-v4')){bbCal.probe={...bbCal.probe,scale:1.41};localStorage.setItem(bbCalKey,JSON.stringify(bbCal));localStorage.setItem('bb-cal-probe-v4','1')}}else{bbCal=JSON.parse(JSON.stringify(bbCalDefaults));}}catch(e){}
 
 const bbCalCounts={walk:6,idle:1,dig:5,rake:5,trowel:4,climb:5,wade:4,fish:6,search:4,flashlight:4,lantern:4,probe:8,axe:8,saw:8,prune:8};
 const bbCalObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -384,6 +384,7 @@ function bbDimCooldown(button,locked){
  }
 }
 function bbResetCharacterAnimations(){
+ if(typeof developerMode==='undefined'||!developerMode)return false;
  const clear=cal=>{
   if(!bbCalObject(cal))return cal;
   for(const [pose,c] of Object.entries(cal)){
@@ -406,6 +407,7 @@ function bbResetCharacterAnimations(){
  }catch(e){return false}
 }
 function bbShowCalibrationExport(){
+ if(typeof developerMode==='undefined'||!developerMode)return;
  document.getElementById('bb-cal-export')?.remove();
  const text=JSON.stringify(bbCalibrationExport(),null,2);
  const overlay=document.createElement('div');overlay.id='bb-cal-export';
@@ -568,7 +570,7 @@ for(const d of ['front','back','side'])for(let i=1;i<=4;i++)bbLoadFrame('rail-fl
 
 const bbClimbMigrationKey='bb-cal-climb-recovery-v6';
 try{
- if(!localStorage.getItem(bbClimbMigrationKey)){
+ if(typeof developerMode!=='undefined'&&developerMode&&!localStorage.getItem(bbClimbMigrationKey)){
   bbSanitizeAnimations(bbCal);
   const keys=[];
   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(bbCalKey)&&k!==bbCalKey)keys.push(k);}

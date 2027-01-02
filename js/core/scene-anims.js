@@ -13,6 +13,7 @@ window.BBSceneAnims = (function () {
   let selectedId = null;
 
   function loadDevOverrides() {
+    if (!isDevActive()) return {};
     if (window.bbResettingAnims) {
       if (devOverrides === null) devOverrides = {};
       return devOverrides;
@@ -102,6 +103,7 @@ window.BBSceneAnims = (function () {
 
   function saveDevOverrides() {
     if (window.bbResettingAnims) return;
+    if (!isDevActive()) return;
     try {
       correctOverworldDucks(loadDevOverrides());
       localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(loadDevOverrides()));
@@ -1326,8 +1328,7 @@ window.BBSceneAnims = (function () {
     return { scenes: Object.keys(parsed).length, instances: count };
   }
 
-  // Clean stale animation overrides even when the current save is a normal slot.
-  try { loadDevOverrides(); } catch (e) { /* shipped defaults remain available */ }
+  // Developer overrides are loaded only when developer mode is active.
 
   return {
     DEV_STORAGE_KEY,

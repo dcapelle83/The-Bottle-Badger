@@ -1223,6 +1223,7 @@ window.BBAnimPlacer = (function () {
   }
 
   function open() {
+    if (typeof developerMode === 'undefined' || !developerMode) return;
     if (openState) return;
     if (typeof BBSceneAnims === 'undefined') {
       bbDialog.alert('BBSceneAnims runtime not loaded.');
