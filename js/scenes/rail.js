@@ -52,6 +52,9 @@ const panel=bbPoleTop(box,p.items,(item,i)=>{
 },()=>{panel.done();close()});
 },1400)});
 let revealing=false,revealTimer=null;
+let fieldRakeAction=null;
+function fieldDebrisRemaining(p){return !p.raked||!!(p.pending)||!!(Array.isArray(p.loot)&&p.loot.length);}
+
 const railOverlays=new Set();
 function resizeRailView(){
  const r=cv.getBoundingClientRect();
@@ -143,11 +146,17 @@ if(!p.loot.length&&((Number(p.depth)||0)>0||p.raked)){
  else deny('brush',p.raked?(field?'Already raked. Nothing left here.':'Already raked. Nothing left here; try another search patch.'):'Already cleared. Nothing left to rake here.');
  return;
 }
-if(!spend(dig?7:4))return;if(dig){let worn=shovelStage()===4;applyShovelWear('rail');if(worn&&p.halfDig!==1){p.halfDig=1;notice=gear?'Worn shovel — swipe again to dig deeper.':shovelBrokenNote();pose='dig';until=performance.now()+Math.max(850,950/boost());save();return}p.halfDig=0}pose=dig?'dig':'rake';until=performance.now()+Math.max(850,950/boost());if(dig)p.depth++;else p.raked=true;if(p.loot.length){
+if(!spend(dig?7:4))return;if(dig){let worn=shovelStage()===4;applyShovelWear('rail');if(worn&&p.halfDig!==1){p.halfDig=1;notice=gear?'Worn shovel — swipe again to dig deeper.':shovelBrokenNote();pose='dig';until=performance.now()+Math.max(850,950/boost());save();return}p.halfDig=0}pose=dig?'dig':'rake';until=performance.now()+Math.max(850,950/boost());if(dig)p.depth++;else p.raked=true;
+if(field&&!dig){
+ fieldRakeAction={p,start:performance.now(),end:until};
+ if(Math.abs(p.x-x)>2)facing=p.x<x?-1:1;
+
+}
+if(!dig)bbAudio.effect('brush',{duration:.4});if(p.loot.length){
  p.pending=excavationFind(p.loot.shift());
  revealRailItem(p,p.pending);
 }else{
- bbAudio.effect(dig?'dig':'brush',{duration:.4});
+ if(dig)bbAudio.effect('dig',{duration:.4});
  notice=dig&&shovelBroken?shovelBrokenNote():dig?'You dug this hole. Nothing buried here.':'Raked the surface. Nothing here.';
 }
 save()}
@@ -174,7 +183,38 @@ const poleBird=field?null:bbCreatePoleBird({
 });
 let last=performance.now();function frame(t){if(cv.isConnected)resizeRailView();if(!alive)return;if((!isOpen(activeVenue)||night()&&!hasLight())){alive=false;root.remove();dumpActive=false;save();msg='Site closed or flashlight exhausted — returned to truck.';return}let dt=Math.min(.05,(t-last)/1000);last=t;const railRect=cv.getBoundingClientRect();
 const railPhoneScale=window.innerWidth<=768&&railRect.width>0&&railRect.height>0?Math.max(railRect.width/cv.width,railRect.height/cv.height)/Math.min(railRect.width/600,railRect.height/480):1;
-const railWalk=bbSceneWalkFactor(field?'field':'rail',Math.min(1.65,Math.max(1,railPhoneScale)));if(!field&&usedGear.boots&&!railGear&&ax>0&&Math.floor((x+ax*125*railWalk*dt)/1000)>Math.floor(x/1000))wearUsed('boots');if(climbing&&climbing.down&&t-climbing.start>=1400){climbing=null;notice='Back on the ground.';if(!ropeOwned)wearUsed('rope');if(!gloves)wearUsed('gloves')}if(!modal&&!climbing&&(!field||t>=until)){if(!field&&ax>0&&x+ax*125*railWalk*dt>=limit&&railGear<3)notice=['Your feet are getting sore. You need hiking boots.','The terrain is too rough. You need heavy-duty boots and climbing gear.','You need premium boots and excavation gear to continue.'][railGear];x=Math.max(25,Math.min(limit,x+ax*125*railWalk*dt));y=Math.max(field?100:35,Math.min(field?425:H-25,y+ay*125*railWalk*dt));st.x=x;st.y=y;if(walkExit(x,y,!!(ax||ay)))return}bbDimCooldown(railRakeButton,performance.now()<until);bbDimCooldown(railDigButton,performance.now()<until);let _railCam=railCamera(),cam=_railCam.x,camY=_railCam.y;ctx.fillStyle='#647343';ctx.fillRect(0,0,cv.width,cv.height);ctx.save();ctx.translate(-cam,-camY);if(field){draw('field-raking-map',0,0,W,H)}else{let im=art['rail-picking-painted'];if(!im){im=new Image();im.src='rail-picking-painted.jpg';art['rail-picking-painted']=im}if(im.complete&&im.naturalWidth){let tw=1280*H/720,first=Math.floor((cam-tw)/tw);for(let n=first;n*tw<cam+cv.width+tw;n++){let left=n*tw;if(((n%2)+2)%2===1){ctx.save();ctx.translate(left+tw,0);ctx.scale(-1,1);ctx.drawImage(im,0,0,tw,H);ctx.restore()}else ctx.drawImage(im,left,0,tw,H)}}}if(!field&&camY<0){const im=art['rail-picking-painted'];if(im&&im.complete&&im.naturalWidth){const tw=1280*H/720,first=Math.floor((cam-tw)/tw);for(let n=first;n*tw<cam+cv.width+tw;n++){const left=n*tw;ctx.save();if(((n%2)+2)%2===1){ctx.translate(left+tw,0);ctx.scale(-1,-1)}else{ctx.translate(left,0);ctx.scale(1,-1)}ctx.drawImage(im,0,0,tw,H);ctx.restore()}}}for(let p of st.sites){if(p.x<cam-100||p.x>cam+cv.width+100)continue;if(p.type==='pole'){draw('rail-pole-bare-'+p.variant,p.x-railPoleWidth/2,p.y-railPoleHeight,railPoleWidth,railPoleHeight);let left=p.items.filter(Boolean).length;let slots=left===1?[0.22]:left===2?[0.18,0.82]:left===3?[0.14,0.32,0.82]:left>=4?[0.12,0.30,0.70,0.88]:[];let sm=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;for(let sx of slots){draw('pole-insulator',p.x-railPoleWidth/2+sx*railPoleWidth-7*railPoleScale,p.y-(120-3)*1.1*railPoleScale,14*railPoleScale,21*railPoleScale)}ctx.imageSmoothingEnabled=sm}else if(field&&!(Number(p.depth)>0)){if(!p.raked)draw('barn-hay-loose',p.x-20,p.y-10,40,20)}else draw(railGroundSprite(p),p.x-32,p.y-20,64,40)}let action=t<until?pose:'walk',num=action==='walk'?6:4,fr=(Math.abs(ax)+Math.abs(ay)>0||t<until)?1+Math.floor(t/110)%num:1;if(!modal&&Math.abs(ax)>.08)facing=ax<0?-1:1;ctx.save();let rise=climbing?Math.min(1,Math.max(0,(t-climbing.start)/1400)):0;if(climbing&&climbing.down)rise=1-rise;ctx.restore();let _railSid=field?'field':'rail',_railW=field?600:4000,_railLbl=field?'Peter’s Field':'Rail Picking';if(typeof BBSceneAnims!=='undefined')BBSceneAnims.draw(_railSid,'behind',ctx,dt,{w:_railW,h:480,canvas:cv,label:_railLbl});ctx.save();if(climbing){const off=bbSceneClimbOffset(cv.dataset.bbPlayerScene),pole=climbing.pole;const climbX=pole?bbPoleCenter(pole,railImage('rail-pole-bare-'+pole.variant),railPoleWidth):x,climbY=pole?pole.y:y;ctx.translate(climbX+off.x,climbY-rise*railClimbRise+off.y)}else ctx.translate(x,y-rise*85);ctx.scale(facing,1);if(climbing)bbClimbDraw(ctx,t,67.2,true);else{
+const railWalk=bbSceneWalkFactor(field?'field':'rail',Math.min(1.65,Math.max(1,railPhoneScale)));if(!field&&usedGear.boots&&!railGear&&ax>0&&Math.floor((x+ax*125*railWalk*dt)/1000)>Math.floor(x/1000))wearUsed('boots');if(climbing&&climbing.down&&t-climbing.start>=1400){climbing=null;notice='Back on the ground.';if(!ropeOwned)wearUsed('rope');if(!gloves)wearUsed('gloves')}if(!modal&&!climbing&&(!field||t>=until)){if(!field&&ax>0&&x+ax*125*railWalk*dt>=limit&&railGear<3)notice=['Your feet are getting sore. You need hiking boots.','The terrain is too rough. You need heavy-duty boots and climbing gear.','You need premium boots and excavation gear to continue.'][railGear];x=Math.max(25,Math.min(limit,x+ax*125*railWalk*dt));y=Math.max(field?100:35,Math.min(field?425:H-25,y+ay*125*railWalk*dt));st.x=x;st.y=y;if(walkExit(x,y,!!(ax||ay)))return}bbDimCooldown(railRakeButton,performance.now()<until);bbDimCooldown(railDigButton,performance.now()<until);let _railCam=railCamera(),cam=_railCam.x,camY=_railCam.y;ctx.fillStyle='#647343';ctx.fillRect(0,0,cv.width,cv.height);ctx.save();ctx.translate(-cam,-camY);if(field){draw('field-raking-map',0,0,W,H)}else{let im=art['rail-picking-painted'];if(!im){im=new Image();im.src='rail-picking-painted.jpg';art['rail-picking-painted']=im}if(im.complete&&im.naturalWidth){let tw=1280*H/720,first=Math.floor((cam-tw)/tw);for(let n=first;n*tw<cam+cv.width+tw;n++){let left=n*tw;if(((n%2)+2)%2===1){ctx.save();ctx.translate(left+tw,0);ctx.scale(-1,1);ctx.drawImage(im,0,0,tw,H);ctx.restore()}else ctx.drawImage(im,left,0,tw,H)}}}if(!field&&camY<0){const im=art['rail-picking-painted'];if(im&&im.complete&&im.naturalWidth){const tw=1280*H/720,first=Math.floor((cam-tw)/tw);for(let n=first;n*tw<cam+cv.width+tw;n++){const left=n*tw;ctx.save();if(((n%2)+2)%2===1){ctx.translate(left+tw,0);ctx.scale(-1,-1)}else{ctx.translate(left,0);ctx.scale(1,-1)}ctx.drawImage(im,0,0,tw,H);ctx.restore()}}}for(let p of st.sites){if(p.x<cam-100||p.x>cam+cv.width+100)continue;if(p.type==='pole'){draw('rail-pole-bare-'+p.variant,p.x-railPoleWidth/2,p.y-railPoleHeight,railPoleWidth,railPoleHeight);let left=p.items.filter(Boolean).length;let slots=left===1?[0.22]:left===2?[0.18,0.82]:left===3?[0.14,0.32,0.82]:left>=4?[0.12,0.30,0.70,0.88]:[];let sm=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;for(let sx of slots){draw('pole-insulator',p.x-railPoleWidth/2+sx*railPoleWidth-7*railPoleScale,p.y-(120-3)*1.1*railPoleScale,14*railPoleScale,21*railPoleScale)}ctx.imageSmoothingEnabled=sm}else if(field){
+ const active=fieldRakeAction&&fieldRakeAction.p===p&&t<fieldRakeAction.end;
+ const progress=active?Math.max(0,Math.min(1,(t-fieldRakeAction.start)/(fieldRakeAction.end-fieldRakeAction.start))):1;
+ if(fieldDebrisRemaining(p)||active){
+  const remaining=(p.loot?.length||0)+(p.pending?1:0);
+  const total=Math.max(1,Number(p.lootTotal)||1);
+  let size=!p.raked?1:Math.max(.45,Math.sqrt(remaining/total));
+  let alpha=1,shift=0;
+  if(active){
+   shift=Math.sin(progress*Math.PI*4)*5*(1-progress);
+   if(!fieldDebrisRemaining(p)){size=Math.max(0,1-progress);alpha=1-progress;}
+  }
+  ctx.save();
+  try{
+   ctx.globalAlpha*=alpha;
+   ctx.shadowColor='rgba(35,20,8,.85)';ctx.shadowBlur=3;ctx.shadowOffsetY=2;
+   const w=56*size,h=28*size;
+   if(w>0&&h>0)draw('barn-hay-loose',p.x-w/2+shift,p.y+4-h*.7,w,h);
+   if(active){
+    ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.lineWidth=2;ctx.lineCap='round';
+    for(let j=0;j<6;j++){
+     const side=j%2?1:-1;
+     const px=p.x+side*(4+progress*(12+j*2));
+     const py=p.y-Math.sin(progress*Math.PI)*(5+j%3*4)+(j%3);
+     ctx.globalAlpha=alpha*(1-progress);
+     ctx.strokeStyle=j%3?'#e4c47b':'#f2dda4';
+     ctx.beginPath();ctx.moveTo(px-2,py+1);ctx.lineTo(px+3,py-1);ctx.stroke();
+    }
+   }
+  }finally{ctx.restore();}
+ }
+}else draw(railGroundSprite(p),p.x-32,p.y-20,64,40)}let action=t<until?pose:'walk',num=action==='walk'?6:4,fr=(Math.abs(ax)+Math.abs(ay)>0||t<until)?1+Math.floor(t/110)%num:1;if(!modal&&Math.abs(ax)>.08)facing=ax<0?-1:1;ctx.save();let rise=climbing?Math.min(1,Math.max(0,(t-climbing.start)/1400)):0;if(climbing&&climbing.down)rise=1-rise;ctx.restore();let _railSid=field?'field':'rail',_railW=field?600:4000,_railLbl=field?'Peter’s Field':'Rail Picking';if(typeof BBSceneAnims!=='undefined')BBSceneAnims.draw(_railSid,'behind',ctx,dt,{w:_railW,h:480,canvas:cv,label:_railLbl});ctx.save();if(climbing){const off=bbSceneClimbOffset(cv.dataset.bbPlayerScene),pole=climbing.pole;const climbX=pole?bbPoleCenter(pole,railImage('rail-pole-bare-'+pole.variant),railPoleWidth):x,climbY=pole?pole.y:y;ctx.translate(climbX+off.x,climbY-rise*railClimbRise+off.y)}else ctx.translate(x,y-rise*85);ctx.scale(facing,1);if(climbing)bbClimbDraw(ctx,t,67.2,true);else{
  const im=railImage('rail-'+action+'-'+fr);
  if(action==='walk'){
   bbWithPlayerReference(ctx,{visible:67.2,footY:0,centerX:0},()=>bbScaledPlayerArt(ctx,0,0,()=>draw('rail-'+action+'-'+fr,-26.6,-67.2,53.2,67.2)));
