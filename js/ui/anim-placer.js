@@ -46,7 +46,7 @@ window.BBAnimPlacer = (function () {
     { label: 'River Rail Dump', fn: () => openSceneSafe(() => { activeVenue = 'River Rail Trail'; openRiverTrail(true); }) },
     { label: 'Brewery — Courtyard', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(0); }) },
     { label: 'Brewery — East Storage', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(5); }) },
-    { label: 'Brewery — Rear Yard', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(6); }) },
+    { label: 'Brewery — Rear Yard', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(6); }) }, { label: 'Brewery — Privy Yard', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openPrivy(false,false,false,0); }) },
     { label: 'Brewery — East Hallway', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(7); }) },
     { label: 'Brewery — Bottle Room', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(8); }) },
     { label: 'Brewery — Barrel Room', fn: () => openSceneSafe(() => { activeVenue = 'Brewery Ruins'; openBrewery(9); }) },
