@@ -225,6 +225,82 @@ function bbSceneClimbOffset(id){
  return {x:bbCalClamp(o.x,-120,120,0),y:bbCalClamp(o.y,-120,120,0)};
 }
 const bbDrawFailed=new WeakSet();
+const bbSpriteBoundsCache=new WeakMap(),bbWalkReferences=new WeakMap();
+let bbActiveWalkReference=null;
+function bbSpriteBounds(im){
+ if(bbSpriteBoundsCache.has(im))return bbSpriteBoundsCache.get(im);
+ const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;
+ let result={top:0,bottom:1,center:.5};
+ try{
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
+  const data=g.getImageData(0,0,w,h).data;
+  let top=h,bottom=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]>32){if(y<top)top=y;if(y>bottom)bottom=y;}
+  if(bottom>=top){
+   const body=bottom-top+1;
+   let cap=h;
+   // The gray cap gives the top of the character even when a rod or tool extends above it.
+   const rows=[];
+   for(let y=top;y<=bottom;y++){
+    let n=0;
+    for(let x=0;x<w;x++){
+     const i=(y*w+x)*4,r=data[i],gr=data[i+1],b=data[i+2],a=data[i+3];
+     if(a>100&&Math.max(r,gr,b)-Math.min(r,gr,b)<45){
+      const avg=(r+gr+b)/3;
+      if(avg>70&&avg<210)n++;
+     }
+    }
+    rows.push(n);
+   }
+   for(let j=0;j<rows.length-2;j++){
+    if(rows[j]>=3&&rows[j+1]>=6&&rows[j+2]>=6){cap=top+j;break;}
+   }
+   const head=cap<h?Math.max(top,cap-1):top;
+   let footLeft=w,footRight=-1;
+   for(let y=Math.max(top,bottom-Math.max(2,Math.round(body*.12)));y<=bottom;y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]>80){footLeft=Math.min(footLeft,x);footRight=Math.max(footRight,x);}
+   // Blue trousers give a stable horizontal anchor without including tools or dirt.
+   let center=footRight>=footLeft?(footLeft+footRight+1)/2/w:.5;
+   const columns=new Array(w).fill(0);
+   let pants=0;
+   for(let y=Math.max(top,Math.floor(head+body*.45));y<=Math.min(bottom,Math.floor(head+body*.85));y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4,r=data[i],gr=data[i+1],bl=data[i+2];
+    if(data[i+3]>100&&bl>r+12&&bl>gr+3&&bl>60){columns[x]++;pants++;}
+   }
+   if(pants>=20){
+    let count=0;
+    for(let x=0;x<w;x++){count+=columns[x];if(count>=pants/2){center=(x+.5)/w;break;}}
+   }
+   result={top:head/h,bottom:(bottom+1)/h,center};
+  }
+ }catch(e){}
+ bbSpriteBoundsCache.set(im,result);
+ return result;
+}
+function bbWithPlayerReference(ctx,reference,fn,direction='side'){
+ const previous=bbActiveWalkReference;
+ if(typeof reference==='number'){
+  const walk=bbCalObject(bbCal.walk)?bbCal.walk:{};
+  const walkScale=bbCalClamp(walk.scale,.4,2.5,bbCalDefaults.walk.scale||1.15);
+  const directionImage=direction==='front'||direction==='back'?bbLoadFrame('rail-walk-'+direction+'-1'):null;
+  const refImage=directionImage&&directionImage.complete&&directionImage.naturalWidth?directionImage:bbLoadFrame('rail-walk-1');
+  const b=refImage.complete&&refImage.naturalWidth?bbSpriteBounds(refImage):{top:20/106,bottom:103/106,center:.5};
+  const width=reference*(refImage.naturalWidth&&refImage.naturalHeight?refImage.naturalWidth/refImage.naturalHeight:116/106);
+  reference={
+   visible:reference*walkScale*(b.bottom-b.top),
+   footY:bbCalClamp(walk.y,-80,80,0)-(1-b.bottom)*reference*walkScale,
+   centerX:bbCalClamp(walk.x,-80,80,0)+(b.center-.5)*width*walkScale
+  };
+ }
+ bbActiveWalkReference={ctx,reference};
+ bbWalkReferences.set(ctx.canvas,{reference,scene:ctx.canvas.dataset.bbPlayerScene});
+ try{return fn();}finally{bbActiveWalkReference=previous;}
+}
+function bbRiverWalkReference(){
+ const im=bbLoadFrame('rail-walk-1');
+ const b=im.complete&&im.naturalWidth?bbSpriteBounds(im):{top:20/106,bottom:103/106,center:.5};
+ return {visible:48*(b.bottom-b.top),footY:-48+48*b.bottom,centerX:-20+40*b.center};
+}
 function bbCalDraw(ctx,im,n,x,y,w,h,d='side',slot=0,flip=false,centerClimb=false){
  const pose=bbCalPose(n),c=bbCalObject(bbCal[pose])?bbCal[pose]:{},frames=bbCalObject(c.frames)?c.frames:{},dir=bbCalObject(frames[d])?frames[d]:{},a=bbCalObject(dir[slot])?dir[slot]:{};
  const def=bbCalDefaults[pose]||{};
@@ -246,6 +322,37 @@ function bbCalDraw(ctx,im,n,x,y,w,h,d='side',slot=0,flip=false,centerClimb=false
  const ox=bbCalClamp(bbCalClamp(c.x,-80,80,0)+bbCalClamp(a.x,-80,80,0),-100,100,0);
  const oy=bbCalClamp(bbCalClamp(c.y,-80,80,0)+bbCalClamp(a.y,-80,80,0),-100,100,0);
  if(typeof bbTrackScenePlayer==='function')bbTrackScenePlayer(ctx,x+w/2,y+h);
+ const sceneId=ctx.canvas?.dataset?.bbPlayerScene;
+ const stored=ctx.canvas?bbWalkReferences.get(ctx.canvas):null;
+ let reference=bbActiveWalkReference?.ctx===ctx?bbActiveWalkReference.reference:stored&&stored.scene===sceneId?stored.reference:null;
+ if(reference&&sceneId&&!ctx.canvas.dataset.bbCalibrationPreview&&!['walk','idle','climb','flashlight','lantern'].includes(pose)&&im.naturalWidth&&im.naturalHeight){
+  const body=bbSpriteBounds(im);
+  let bodyHeight=body.bottom-body.top;
+  // Keep deliberate crouching in the searching animation without shrinking the character.
+  if(pose==='search'){
+   const standing=bbLoadFrame('rail-search-'+(d==='front'||d==='back'?d:'side')+'-1');
+   if(ready(standing)){
+    const sb=bbSpriteBounds(standing),standingHeight=sb.bottom-sb.top;
+    if(bodyHeight<standingHeight*.88){
+     bodyHeight=standingHeight;
+    }
+   }
+  }
+  const sceneScale=bbCanvasPlayerScale(ctx);const target=reference.visible*sceneScale;
+  if(bodyHeight>0&&target>0){
+   const dh=target/bodyHeight,dw=dh*im.naturalWidth/im.naturalHeight;
+   ctx.save();
+   try{
+    ctx.translate(x+w/2,y+h);
+    if(flip)ctx.scale(-1,1);
+    ctx.drawImage(im,reference.centerX*sceneScale-body.center*dw,reference.footY*sceneScale-body.bottom*dh,dw,dh);
+   }catch(e){
+    bbDrawFailed.add(im);
+    if(im)try{im.dataset.bbFailed='1'}catch(_){}
+   }finally{ctx.restore();}
+   return;
+  }
+ }
  ctx.save();
  try{
   ctx.translate(x+w/2+ox,y+h+oy);
