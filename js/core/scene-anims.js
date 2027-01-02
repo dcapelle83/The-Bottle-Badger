@@ -374,6 +374,8 @@ window.BBSceneAnims = (function () {
       const key = 'overworld:' + item.id;
       const st = peekDaily(key);
       if (st.morning) continue;
+      // Leaving home before dawn must not consume that morning's arrival.
+      if (now.clock < DAWN) continue;
       markDaily(key, 'morning');
       changed = true;
       if (!now.dark && now.clock >= DAWN && now.clock < arriveBefore(item) && !st.departed) {
@@ -383,6 +385,17 @@ window.BBSceneAnims = (function () {
     if (changed) persistDaily();
   }
 
+  function isDuckItem(item) {
+    if (!item) return false;
+    return String(item.anim || '').startsWith('duck-') ||
+      !!(item.sequence && Array.isArray(item.sequence.steps) && item.sequence.steps.some(st => st && String(st.anim || '').startsWith('duck-')));
+  }
+
+  function beforeMorningArrival(item, st) {
+    const now = scheduleTime();
+    return now.clock >= DAWN && now.clock < arriveBefore(item) && !st.morning;
+  }
+
   function snapDaytime(rec, item) {
     const s = rec.seq;
     const now = scheduleTime();
@@ -390,7 +403,8 @@ window.BBSceneAnims = (function () {
     s.lastDark = now.dark;
     s.flip = !!item.flipX;
     const st = peekDaily(dailyKey(rec, item));
-    if (now.dark || (st.departed && !s.preview)) {
+    if (now.dark || now.clock < DAWN || now.clock >= DUSK ||
+        (!s.preview && (st.departed || now.clock >= leaveAfter(item) || beforeMorningArrival(item, st)))) {
       s.phase = 'hidden';
       s.step = 0;
       s.t = 0;
@@ -488,7 +502,6 @@ window.BBSceneAnims = (function () {
     const s = ensureSeq(rec, item);
     const now = scheduleTime();
     const delta = now.absolute - s.lastTime;
-    const wasDark = s.lastDark;
     const previousDay = s.scheduleDay;
     s.lastTime = now.absolute;
     s.lastDark = now.dark;
@@ -501,17 +514,49 @@ window.BBSceneAnims = (function () {
       snapDaytime(rec, item);
       return false;
     }
-    if (previousDay !== undefined && previousDay !== now.day) s.preview = false;
-    if (wasDark && !now.dark) {
-      // Dawn itself no longer triggers an arrival; leaving home does.
+    if (previousDay !== undefined && previousDay !== now.day) {
       s.preview = false;
       snapDaytime(rec, item);
-    } else if (!wasDark && now.dark && s.phase !== 'hidden') {
-      if (s.phase !== 'depart') startDeparture(rec, item, false);
-      if (!s.preview && !peekDaily(key).departed) {
+      return false;
+    }
+    if (now.dark || now.clock < DAWN || now.clock >= DUSK) {
+      s.preview = false;
+      if (s.phase !== 'hidden') snapDaytime(rec, item);
+      if (!peekDaily(key).departed && now.clock >= leaveAfter(item)) {
         markDaily(key, 'departed');
         return true;
       }
+      return false;
+    }
+    if (s.preview) return false;
+    const st = peekDaily(key);
+    if (now.clock >= leaveAfter(item)) {
+      if (s.phase === 'depart') return false;
+      if (!st.departed && s.phase !== 'hidden') {
+        startDeparture(rec, item, false);
+        markDaily(key, 'departed');
+        return true;
+      }
+      s.phase = 'hidden';
+      if (!st.departed) {
+        markDaily(key, 'departed');
+        return true;
+      }
+      return false;
+    }
+    if (st.departed) {
+      s.phase = 'hidden';
+      return false;
+    }
+    if (s.phase === 'hidden') {
+      if (now.clock >= arriveBefore(item)) {
+        // If the player stayed outside through the morning, arrive at the end of the morning window.
+        markDaily(key, 'morning');
+        s.flip = !!item.flipX;
+        enterStep(rec, item, 0);
+        return true;
+      }
+      if (st.morning) snapDaytime(rec, item);
     }
     return false;
   }
@@ -1114,6 +1159,23 @@ window.BBSceneAnims = (function () {
 
       const pos = computePosition(item, rec, w, h);
       if (pos.hidden) continue;
+      if (!placerOpen) {
+        const nowTime = scheduleTime();
+        if (seqOn && item.sequence.schedule === 'daytime') {
+          if (nowTime.dark) continue;
+          if (titleVisible) {
+            const st = peekDaily(dailyKey(rec, item));
+            if (st.departed || nowTime.clock >= leaveAfter(item) || beforeMorningArrival(item, st)) continue;
+          } else if (rec.seq && nowTime.clock >= leaveAfter(item) && rec.seq.phase !== 'depart') {
+            continue;
+          }
+        } else if (sceneId !== 'overworld' && /^rt-duck-[123]$/.test(item.id)) {
+          if (nowTime.dark || nowTime.clock < DAWN || nowTime.clock >= 1020) continue;
+        } else if (isDuckItem(item) && (sceneId === 'overworld' || sceneId === 'rail' || sceneId === 'field' || sceneId === 'river-dump' || sceneId === 'rail-dump')) {
+          // Only the three scheduled ducks belong on the world map.
+          continue;
+        }
+      }
       rec.inst.flipX = pos.flip;
       const size = base * (pos.scale !== undefined ? pos.scale : (item.scale || 1));
       rec.inst.draw(ctx, pos.x, pos.y, size, size, { anchor: 'center' });
